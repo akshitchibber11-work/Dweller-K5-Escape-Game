@@ -124,3 +124,21 @@ input[type="text"], .dark-select {
 input[type="range"] { accent-color: #fbbf24; cursor: pointer; }
 .modal-btn-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
 .end-stats { background: rgba(0, 0, 0, 0.4); padding: 12px; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+/* VISUAL MAP SELECTOR CARDS */
+.map-picker-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (max-width: 560px) { .map-picker-row { grid-template-columns: 1fr; } }
+.map-card {
+  background: rgba(18, 18, 24, 0.8); border: 2px solid #27272a; border-radius: 10px;
+  padding: 10px 12px; display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left; color: #f4f4f5;
+  transition: border-color 0.15s, transform 0.1s;
+}
+.map-card:hover { transform: translateY(-1px); }
+.map-card.active { border-color: #fbbf24; background: rgba(251, 191, 36, 0.12); }
+.map-thumb {
+  width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
+}
+.cave-thumb { background: linear-gradient(135deg, #292524, #09090b); border: 1px solid #57534e; }
+.grocery-thumb { background: linear-gradient(135deg, #064e3b, #09090b); border: 1px solid #10b981; }
+.map-meta { display: flex; flex-direction: column; gap: 3px; }
+.map-meta strong { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #fbbf24; }
+.map-meta span { font-size: 10px; color: #a1a1aa; }

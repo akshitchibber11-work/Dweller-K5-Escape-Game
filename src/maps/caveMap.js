@@ -1,4 +1,4 @@
-import { COLS, ROWS, TILE, BASE_CAMP } from './config.js';
+import { COLS, ROWS, TILE, BASE_CAMP } from '../config.js';
 
 export function createRNG(seed) {
   let s = seed % 2147483647;
@@ -9,7 +9,7 @@ export function createRNG(seed) {
   };
 }
 
-export function generateProceduralCavern(seed, stageNum, oreQty = 26, oreTypesMode = 'ALL', nodeCount = 2) {
+export function generateCaveMap(seed, stageNum, oreQty = 26, oreTypesMode = 'ALL', nodeCount = 2) {
   const rng = createRNG(seed);
   const grid = [];
   const baseBlockHp = 3 + Math.floor((stageNum - 1) / 2);
@@ -25,7 +25,7 @@ export function generateProceduralCavern(seed, stageNum, oreQty = 26, oreTypesMo
         maxHp: baseBlockHp,
         gem: null,
         height: (isBorder || isObsidian) ? 24 : 16 + Math.floor(rng() * 5),
-        shade: rng() > 0.5 ? '#d6d3d1' : '#a8a29e'
+        theme: 'CAVE'
       });
     }
     grid.push(row);
@@ -76,7 +76,7 @@ export function generateProceduralCavern(seed, stageNum, oreQty = 26, oreTypesMo
   }
 
   const nodeTowers = openSpots.slice(0, Math.min(openSpots.length, nodeCount)).map((sp, idx) => ({
-    id: idx + 1, x: sp.x, y: sp.y, powered: false
+    id: idx + 1, x: sp.x, y: sp.y, powered: false, recipe: null
   }));
   const litZones = openSpots.slice(0, Math.min(4, openSpots.length)).map((sp) => ({ x: sp.x, y: sp.y, r: 82 }));
 
@@ -96,5 +96,11 @@ export function generateProceduralCavern(seed, stageNum, oreQty = 26, oreTypesMo
   for (let i = 0; i < count; i++) blockList[i].gem = orePool[i % orePool.length];
   for (let i = count; i < Math.min(count + 10, blockList.length); i++) blockList[i].gem = 'fuel';
 
-  return { grid, litZones, nodeTowers, caveEntrance: { x: portalCol * TILE + TILE / 2, y: tunnelRow * TILE + TILE / 2 } };
+  return {
+    mapType: 'CAVE',
+    grid,
+    litZones,
+    nodeTowers,
+    caveEntrance: { x: portalCol * TILE + TILE / 2, y: tunnelRow * TILE + TILE / 2 }
+  };
 }

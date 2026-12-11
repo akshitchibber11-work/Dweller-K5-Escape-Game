@@ -6,6 +6,7 @@ export function createMiner(id, name, suitColor, startX, startY) {
     id, name, suitColor: suitColor || '#ea580c',
     x: startX, y: startY, facing: 1, hopY: 0,
     lantern: 100, minePulse: 0, pickSwing: 0, mineCd: 0,
+    inVent: false,
     downed: false, bleedTimer: 20.0, bleedTrailTimer: 0, dropStepAccum: 0
   };
 }
@@ -39,9 +40,11 @@ export function stepMiner(m, keys, controls, ctxState, dt) {
     const tr = Math.floor(ny / TILE);
     const targetTile = map[tr]?.[tc];
 
-    if (targetTile && (targetTile.kind === 'floor' || targetTile.kind === 'bridge')) {
+    if (targetTile && (targetTile.kind === 'floor' || targetTile.kind === 'bridge' || targetTile.kind === 'vent')) {
       const movedDist = Math.hypot(nx - m.x, ny - m.y);
       m.x = nx; m.y = ny;
+      m.inVent = targetTile.kind === 'vent';
+
       if (m.bleedTrailTimer > 0) {
         m.dropStepAccum += movedDist;
         if (m.dropStepAccum >= 16) {
@@ -53,7 +56,7 @@ export function stepMiner(m, keys, controls, ctxState, dt) {
       playSound(90, 'sawtooth', 0.4, 0.12, 30);
       m.x = BASE_CAMP.c * TILE + TILE / 2; m.y = BASE_CAMP.r * TILE + TILE / 2;
       if (onSlipValley) onSlipValley();
-    } else if (targetTile && targetTile.kind === 'block') {
+    } else if (targetTile && (targetTile.kind === 'block' || targetTile.kind === 'supply_box')) {
       if (m.mineCd <= 0) {
         m.mineCd = 16; m.minePulse = 1.0; m.pickSwing = 1.0;
         onMineBlock(tr, tc);
@@ -70,7 +73,6 @@ export function stepMiner(m, keys, controls, ctxState, dt) {
   const nearLitZone = litZones.some((lz) => Math.hypot(m.x - lz.x, m.y - lz.y) < lz.r);
   const nearFlare = flares.some((fl) => Math.hypot(m.x - fl.x, m.y - fl.y) < 135);
 
-  // Slow battery drain (~15-22 seconds per charge!)
   const drainPerSec = Math.max(3.5, 7.2 - profile.torchLv * 0.9);
   m.lantern = (nearCamp || nearLitZone || nearFlare)
     ? Math.min(100, m.lantern + 28 * dt)

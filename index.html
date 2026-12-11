@@ -102,6 +102,17 @@
       </div>
     </div>
 
+        <!-- Visual Map Style Selector (Map 1: Cave vs Map 2: Distorted Grocery Store) -->
+    <div class="map-picker-row">
+      <button type="button" class="map-card active" data-map="CAVE">
+        <div class="map-thumb cave-thumb">⛏️</div>
+        <div class="map-meta"><strong>MAP 1: ABYSSAL CAVE</strong><span>Break stone veins &amp; mine ores</span></div>
+      </button>
+      <button type="button" class="map-card" data-map="GROCERY">
+        <div class="map-thumb grocery-thumb">🛒</div>
+        <div class="map-meta"><strong>MAP 2: DISTORTED STORE</strong><span>Hard aisles, Supply Boxes &amp; Safe Vents</span></div>
+      </button>
+    </div>
     <div class="config-grid">
       <div class="cfg-row"><label>⚡ CIRCUIT NODES: <strong id="cfgNodesVal">2</strong></label><input id="cfgNodesSlider" type="range" min="1" max="5" value="2" /></div>
       <div class="cfg-row"><label>💎 ORE QUANTITY: <strong id="cfgOreQtyVal">26</strong></label><input id="cfgOreQtySlider" type="range" min="12" max="55" step="4" value="26" /></div>
@@ -130,6 +141,17 @@
   <!-- PEERJS MULTIPLAYER MODAL -->
   <div id="onlineModal" class="glass-modal hidden">
     <h2>🌐 CO-OP MULTIPLAYER ROOM</h2>
+        <!-- Visual Map Style Selector (Map 1: Cave vs Map 2: Distorted Grocery Store) -->
+    <div class="map-picker-row">
+      <button type="button" class="map-card active" data-map="CAVE">
+        <div class="map-thumb cave-thumb">⛏️</div>
+        <div class="map-meta"><strong>MAP 1: ABYSSAL CAVE</strong><span>Break stone veins &amp; mine ores</span></div>
+      </button>
+      <button type="button" class="map-card" data-map="GROCERY">
+        <div class="map-thumb grocery-thumb">🛒</div>
+        <div class="map-meta"><strong>MAP 2: DISTORTED STORE</strong><span>Hard aisles, Supply Boxes &amp; Safe Vents</span></div>
+      </button>
+    </div>
     <div class="online-split">
       <div class="glass-card">
         <h3>HOST ROOM</h3>
@@ -190,7 +212,7 @@
       <div class="hud-left">
         <span class="stage-tag">DEPTH <strong id="stageNumText">1</strong></span>
         <span id="objectiveText" class="obj-text">NODES: ⚡ 0/2</span>
-        <div id="recipeVisualWrap" class="recipe-pill" title="Required Ores for 1 Battery"></div>
+        <div id="recipeVisualWrap" class="recipe-pill" title="Required Ores for Next Node Battery"></div>
       </div>
       <div class="hud-center"><span id="dangerIndicator" class="safe-badge">🕯️ TORCH LIT</span></div>
       <div class="hud-right">

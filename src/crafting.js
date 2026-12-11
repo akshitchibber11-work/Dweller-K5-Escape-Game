@@ -2,18 +2,41 @@ import { playSound } from './audio.js';
 
 const COLOR_HEX = { yellow: '#facc15', red: '#f43f5e', green: '#4ade80', blue: '#38bdf8' };
 
-export function generateRandomBatteryRecipe(includeBlue = true) {
-  const pool = includeBlue ? ['yellow', 'red', 'green', 'blue'] : ['yellow', 'red', 'green'];
-  const recipe = { yellow: 0, red: 0, green: 0, blue: 0 };
-  for (let i = 0; i < 3; i++) {
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    recipe[pick] += 1;
-  }
-  return recipe;
+export function recipeSignature(r) {
+  return `${r.yellow}-${r.red}-${r.green}-${r.blue}`;
 }
 
-export function renderRecipeGemsHTML(recipe) {
-  let html = '<span>BATTERY:</span>';
+export function generateUniqueNodeRecipes(nodeCount, includeBlue = true) {
+  const pool = includeBlue ? ['yellow', 'red', 'green', 'blue'] : ['yellow', 'red', 'green'];
+  const usedSignatures = new Set();
+  const recipes = [];
+
+  for (let n = 0; n < nodeCount; n++) {
+    let candidate = null;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const r = { yellow: 0, red: 0, green: 0, blue: 0 };
+      for (let i = 0; i < 3; i++) {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        r[pick] += 1;
+      }
+      const sig = recipeSignature(r);
+      if (!usedSignatures.has(sig)) {
+        usedSignatures.add(sig);
+        candidate = r;
+        break;
+      }
+    }
+    if (!candidate) {
+      candidate = { yellow: 1, red: 1, green: 1, blue: 0 };
+    }
+    recipes.push(candidate);
+  }
+  return recipes;
+}
+
+export function renderRecipeGemsHTML(recipe, nodeLabel = 'BATTERY') {
+  if (!recipe) return '<span>ALL NODES POWERED</span>';
+  let html = `<span>${nodeLabel}:</span>`;
   Object.entries(recipe).forEach(([ore, count]) => {
     for (let i = 0; i < count; i++) {
       html += `<span class="gem-icon" style="background:${COLOR_HEX[ore]}; box-shadow:0 0 6px ${COLOR_HEX[ore]};"></span>`;
@@ -22,7 +45,7 @@ export function renderRecipeGemsHTML(recipe) {
   return html;
 }
 
-export function initCraftingUI(getInventory, getRecipe, onCraftSuccess) {
+export function initCraftingUI(getInventory, getTargetNode, onCraftSuccess) {
   const modal = document.getElementById('craftingModal');
   const gridEl = document.getElementById('craftGrid3x3');
   const outputSlot = document.getElementById('craftOutputSlot');
@@ -62,8 +85,10 @@ export function initCraftingUI(getInventory, getRecipe, onCraftSuccess) {
 
   document.getElementById('clearGridBtn').onclick = () => clearGrid(true);
 
-  function checkMatchesRecipe() {
-    const req = getRecipe();
+  function checkMatchesTargetNode() {
+    const node = getTargetNode();
+    if (!node || !node.recipe) return false;
+    const req = node.recipe;
     const placed = { yellow: 0, red: 0, green: 0, blue: 0 };
     gridState.forEach((o) => { if (o) placed[o] += 1; });
     return placed.yellow === req.yellow && placed.red === req.red && placed.green === req.green && placed.blue === req.blue;
@@ -81,25 +106,31 @@ export function initCraftingUI(getInventory, getRecipe, onCraftSuccess) {
       cell.innerHTML = ore ? `<span class="gem-icon" style="background:${COLOR_HEX[ore]}; width:16px; height:16px;"></span>` : '';
     });
 
-    const valid = checkMatchesRecipe();
-    outputSlot.textContent = valid ? '🔋 BATTERY' : 'EMPTY';
+    const node = getTargetNode();
+    const valid = checkMatchesTargetNode();
+    outputSlot.textContent = valid && node ? `🔋 NODE ${node.id}` : 'EMPTY';
     takeBtn.disabled = !valid;
   }
 
   takeBtn.onclick = () => {
-    if (!checkMatchesRecipe()) return;
+    const node = getTargetNode();
+    if (!node || !checkMatchesTargetNode()) return;
     clearGrid(false);
     const inv = getInventory();
+    inv.nodeBatteries[node.id] = (inv.nodeBatteries[node.id] || 0) + 1;
     inv.batteries += 1;
     playSound(760, 'triangle', 0.16, 0.08, 1140);
     refreshCraftingView();
-    if (onCraftSuccess) onCraftSuccess();
+    if (onCraftSuccess) onCraftSuccess(node.id);
   };
 
   function toggleCrafting() {
     const opening = modal.classList.contains('hidden');
     if (opening) {
-      document.getElementById('craftRecipeVisual').innerHTML = renderRecipeGemsHTML(getRecipe());
+      const node = getTargetNode();
+      document.getElementById('craftRecipeVisual').innerHTML = node
+        ? renderRecipeGemsHTML(node.recipe, `NODE ${node.id} BATTERY`)
+        : '<span>ALL NODES CRAFTED</span>';
       refreshCraftingView();
       modal.classList.remove('hidden');
     } else {

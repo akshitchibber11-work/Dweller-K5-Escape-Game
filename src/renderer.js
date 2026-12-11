@@ -22,52 +22,29 @@ function drawVArrow(ctx, fromX, fromY, toX, toY, color, distRadius = 42) {
   const angle = Math.atan2(toY - fromY, toX - fromX);
   const ax = fromX + Math.cos(angle) * distRadius;
   const ay = fromY + Math.sin(angle) * distRadius;
-  ctx.save();
-  ctx.translate(ax, ay);
-  ctx.rotate(angle);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(-8, -7);
-  ctx.lineTo(4, 0);
-  ctx.lineTo(-8, 7);
-  ctx.stroke();
+  ctx.save(); ctx.translate(ax, ay); ctx.rotate(angle);
+  ctx.strokeStyle = color; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-8, -7); ctx.lineTo(4, 0); ctx.lineTo(-8, 7); ctx.stroke();
   ctx.restore();
 }
 
 function drawMinimap(ctx, viewX, viewY, viewW, focusMiner, miners, dwellers, nodeTowers) {
   const mmW = 116, mmH = 84;
-  const mx = viewX + viewW - mmW - 12;
-  const my = viewY + 12;
+  const mx = viewX + viewW - mmW - 12, my = viewY + 12;
 
   ctx.save();
-  ctx.fillStyle = 'rgba(24, 24, 27, 0.82)';
-  ctx.strokeStyle = '#52525b';
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(mx, my, mmW, mmH);
-  ctx.strokeRect(mx, my, mmW, mmH);
+  ctx.fillStyle = 'rgba(24, 24, 27, 0.82)'; ctx.strokeStyle = '#52525b'; ctx.lineWidth = 1.5;
+  ctx.fillRect(mx, my, mmW, mmH); ctx.strokeRect(mx, my, mmW, mmH);
 
-  const sx = mmW / (COLS * TILE);
-  const sy = mmH / (ROWS * TILE);
-
-  // Node Towers (Cyan dots)
+  const sx = mmW / (COLS * TILE), sy = mmH / (ROWS * TILE);
   ctx.fillStyle = '#38bdf8';
-  for (const nt of nodeTowers) {
-    ctx.beginPath(); ctx.arc(mx + nt.x * sx, my + nt.y * sy, 2.5, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // Dwellers (Red dots)
+  for (const nt of nodeTowers) { ctx.beginPath(); ctx.arc(mx + nt.x * sx, my + nt.y * sy, 2.5, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = '#ef4444';
-  for (const dw of dwellers) {
-    ctx.beginPath(); ctx.arc(mx + dw.x * sx, my + dw.y * sy, 3, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // Miners (Self = White/Gold, Partner = Purple)
+  for (const dw of dwellers) { ctx.beginPath(); ctx.arc(mx + dw.x * sx, my + dw.y * sy, 3, 0, Math.PI * 2); ctx.fill(); }
   miners.forEach((m) => {
     ctx.fillStyle = m.id === focusMiner.id ? '#fbbf24' : '#c084fc';
     ctx.beginPath(); ctx.arc(mx + m.x * sx, my + m.y * sy, 3, 0, Math.PI * 2); ctx.fill();
   });
-
   ctx.restore();
 }
 
@@ -94,7 +71,7 @@ function drawDweller(ctx, dw) {
 }
 
 function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labelText) {
-  const { map, litZones, nodeTowers, gateOpen, caveEntrance, minecart, miners, dwellers, flares, particles, bloodDrops, zoom } = state;
+  const { map, mapType, litZones, nodeTowers, gateOpen, minecart, miners, dwellers, flares, particles, bloodDrops, zoom } = state;
 
   ctx.save();
   ctx.beginPath(); ctx.rect(viewX, viewY, viewW, viewH); ctx.clip();
@@ -105,7 +82,18 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
   ctx.scale(z, z);
   ctx.translate(-focusMiner.x, -focusMiner.y);
 
-  ctx.fillStyle = '#141318'; ctx.fillRect(0, 0, COLS * TILE, ROWS * TILE);
+  // Floor Base (Checkered Supermart Tile vs Dark Cavern Stone)
+  ctx.fillStyle = mapType === 'GROCERY' ? '#18181c' : '#141318';
+  ctx.fillRect(0, 0, COLS * TILE, ROWS * TILE);
+
+  if (mapType === 'GROCERY') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+    for (let r = 1; r < ROWS - 1; r++) {
+      for (let c = 1; c < COLS - 1; c++) {
+        if ((r + c) % 2 === 0) ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+      }
+    }
+  }
 
   for (const bd of bloodDrops) {
     ctx.fillStyle = `rgba(220, 38, 38, ${Math.max(0, bd.life / bd.maxLife) * 0.85})`;
@@ -116,17 +104,44 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
     for (let c = 0; c < COLS; c++) {
       const cell = map[r][c], x = c * TILE, y = r * TILE;
       if (cell.kind === 'floor') continue;
+
+      if (cell.kind === 'vent') {
+        // Safe Metal Air Vent Grate
+        ctx.fillStyle = '#09090b'; ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
+        ctx.fillStyle = '#52525b';
+        for (let vy = y + 10; vy <= y + TILE - 12; vy += 6) ctx.fillRect(x + 8, vy, TILE - 16, 2);
+        continue;
+      }
+
       const h = cell.height;
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 4, y + 6, TILE, TILE);
-      ctx.fillStyle = cell.kind === 'bedrock' ? '#18181b' : '#78716c'; ctx.fillRect(x, y, TILE, TILE);
 
-      const topGrad = ctx.createLinearGradient(x, y - h, x + TILE, y - h + TILE);
-      topGrad.addColorStop(0, cell.kind === 'bedrock' ? '#3f3f46' : '#e7e5e4');
-      topGrad.addColorStop(1, cell.kind === 'bedrock' ? '#18181b' : '#a8a29e');
-      ctx.fillStyle = topGrad; ctx.fillRect(x, y - h, TILE, TILE);
-      ctx.strokeStyle = 'rgba(9, 9, 11, 0.4)'; ctx.strokeRect(x, y - h, TILE, TILE);
+      if (cell.kind === 'supply_box') {
+        // Cardboard Grocery Supply Box
+        ctx.fillStyle = '#78350f'; ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 6);
+        ctx.fillStyle = '#b45309'; ctx.fillRect(x + 3, y - h + 3, TILE - 6, TILE - 6);
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1; ctx.strokeRect(x + 3, y - h + 3, TILE - 6, TILE - 6);
+        // Packing Tape Cross
+        ctx.fillStyle = '#fef3c7'; ctx.fillRect(x + TILE / 2 - 2, y - h + 4, 4, TILE - 8);
+      } else {
+        // Hard Shelving / Bedrock / Stone Wall
+        const isGroceryShelf = mapType === 'GROCERY' && cell.kind === 'bedrock';
+        ctx.fillStyle = isGroceryShelf ? '#064e3b' : (cell.kind === 'bedrock' ? '#18181b' : '#78716c');
+        ctx.fillRect(x, y, TILE, TILE);
 
-      if (cell.kind === 'block' && cell.hp < cell.maxHp) {
+        const topGrad = ctx.createLinearGradient(x, y - h, x + TILE, y - h + TILE);
+        if (isGroceryShelf) {
+          topGrad.addColorStop(0, '#10b981'); topGrad.addColorStop(1, '#065f46');
+        } else {
+          topGrad.addColorStop(0, cell.kind === 'bedrock' ? '#3f3f46' : '#e7e5e4');
+          topGrad.addColorStop(1, cell.kind === 'bedrock' ? '#18181b' : '#a8a29e');
+        }
+        ctx.fillStyle = topGrad; ctx.fillRect(x, y - h, TILE, TILE);
+        ctx.strokeStyle = 'rgba(9, 9, 11, 0.45)'; ctx.strokeRect(x, y - h, TILE, TILE);
+      }
+
+      if ((cell.kind === 'block' || cell.kind === 'supply_box') && cell.hp < cell.maxHp) {
         ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(x + 8, y - h + 6); ctx.lineTo(x + 22, y - h + 22); ctx.lineTo(x + 34, y - h + 36); ctx.stroke();
       }
@@ -169,17 +184,20 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
       ctx.fillStyle = '#ffffff'; ctx.font = '8px "JetBrains Mono"'; ctx.textAlign = 'center'; ctx.fillText('HELP [E]', m.x, m.y - 12);
       continue;
     }
+    ctx.save();
+    if (m.inVent) ctx.globalAlpha = 0.55; // Semi-transparent inside safe air vent
     ctx.fillStyle = '#1c1917'; ctx.fillRect(m.x - 9, m.y - 12, 18, 20);
     ctx.fillStyle = m.suitColor || '#ea580c'; ctx.fillRect(m.x - 7, m.y - 4, 14, 10);
     ctx.fillStyle = '#f59e0b'; ctx.fillRect(m.x - 8, m.y - 14, 16, 10);
-    ctx.fillStyle = '#ffffff'; ctx.font = '8px "JetBrains Mono"'; ctx.textAlign = 'center'; ctx.fillText(m.name, m.x, m.y - 19);
+    ctx.fillStyle = '#ffffff'; ctx.font = '8px "JetBrains Mono"'; ctx.textAlign = 'center';
+    ctx.fillText(m.inVent ? `${m.name} (VENT)` : m.name, m.x, m.y - 19);
     drawPixelPickaxe(ctx, m);
+    ctx.restore();
   }
 
   for (const dw of dwellers) drawDweller(ctx, dw);
   for (const pt of particles) { ctx.fillStyle = pt.color; ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4); }
 
-  // Darkness Fog Mask
   const fogCanvas = document.createElement('canvas');
   fogCanvas.width = COLS * TILE; fogCanvas.height = ROWS * TILE;
   const fCtx = fogCanvas.getContext('2d');
@@ -203,7 +221,6 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
   }
   ctx.drawImage(fogCanvas, 0, 0);
 
-  // Directional V-Arrows around Focus Miner (Red = Dweller within 5 blocks, Purple = Partner)
   for (const dw of dwellers) {
     if (Math.hypot(dw.x - focusMiner.x, dw.y - focusMiner.y) < 240) {
       drawVArrow(ctx, focusMiner.x, focusMiner.y, dw.x, dw.y, '#ef4444', 44);
@@ -216,7 +233,6 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
 
   ctx.restore();
 
-  // Viewport Label & Grey Minimap Radar in Corner
   if (labelText) {
     ctx.fillStyle = 'rgba(14, 14, 18, 0.82)'; ctx.fillRect(viewX + 10, viewY + 10, 140, 22);
     ctx.fillStyle = '#fbbf24'; ctx.font = '800 10px "JetBrains Mono"'; ctx.textAlign = 'left';

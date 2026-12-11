@@ -1,6 +1,7 @@
 import { TILE, STAGE_TIME_SEC, BASE_CAMP, profile, setProfileData, saveProfile } from './config.js';
 import { playSound } from './audio.js';
-import { generateProceduralCavern } from './world.js';
+import { generateCaveMap } from './maps/caveMap.js';
+import { generateGroceryMap } from './maps/groceryMap.js';
 import { createMiner, stepMiner, tryCoopMedikitRevive } from './miner.js';
 import { spawnDwellers, updateDwellers } from './dweller.js';
 import { makeRoomCode, hostOnlineRoom, joinOnlineRoom, sendNet } from './network.js';
@@ -10,7 +11,7 @@ import { triggerDwellerJumpscare } from './jumpscare.js';
 import { renderCavern } from './renderer.js';
 import { signInWithGoogle, checkExistingSession, loadCloudProfile } from './supabaseAuth.js';
 import { initFlipbook } from './flipbook.js';
-import { generateRandomBatteryRecipe, renderRecipeGemsHTML, initCraftingUI } from './crafting.js';
+import { generateUniqueNodeRecipes, renderRecipeGemsHTML, initCraftingUI } from './crafting.js';
 import { initMobileControls } from './mobileControls.js';
 
 saveProfile();
@@ -76,6 +77,15 @@ document.querySelectorAll('.swatch').forEach((sw) => {
   };
 });
 
+// Map Selector Cards (Sync across both Solo & Multiplayer Modals)
+let selectedMapType = 'CAVE';
+document.querySelectorAll('.map-card').forEach((card) => {
+  card.onclick = () => {
+    selectedMapType = card.getAttribute('data-map');
+    document.querySelectorAll('.map-card').forEach((c) => c.classList.toggle('active', c.getAttribute('data-map') === selectedMapType));
+  };
+});
+
 const sNodes = document.getElementById('cfgNodesSlider');
 const sOreQty = document.getElementById('cfgOreQtySlider');
 const sOreTypes = document.getElementById('cfgOreTypesSelect');
@@ -103,25 +113,27 @@ document.getElementById('closeSetupModalBtn').onclick = () => soloSetupModal.cla
 let mode = 'SOLO', isHost = true, roomCode = '', zoom = 1.15;
 let stage = 1, totalScore = 0, stageTimeLeft = STAGE_TIME_SEC;
 let gameActive = false, stageEnded = false, screenShake = 0, usedAdSelfRevive = false;
-let settings = { nodeCount: 2, oreQty: 26, oreTypes: 'ALL', dwellers: 1, dwellerDiff: 'NORMAL' };
+let settings = { mapType: 'CAVE', nodeCount: 2, oreQty: 26, oreTypes: 'ALL', dwellers: 1, dwellerDiff: 'NORMAL' };
 
-let map = [], litZones = [], nodeTowers = [], caveEntrance = null, minecart = null;
-let batteryRecipe = { yellow: 1, red: 1, green: 1, blue: 0 };
-let inventory = { fuel: 3, yellow: 0, red: 0, green: 0, blue: 0, batteries: 0 };
+let map = [], mapType = 'CAVE', litZones = [], nodeTowers = [], caveEntrance = null, minecart = null;
+let inventory = { fuel: 3, yellow: 0, red: 0, green: 0, blue: 0, batteries: 0, nodeBatteries: {} };
 let flares = [], particles = [], bloodDrops = [], miners = [], dwellers = [];
 let eventBannerText = '', eventBannerClass = 'status-blue', eventBannerTimer = 0;
 const keys = {};
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-const craftingCtrl = initCraftingUI(() => inventory, () => batteryRecipe, () => {
-  triggerTopAlert('Batteries connected to inventory!', 'status-blue', 3.0);
+
+function getNextUnpoweredNode() {
+  return nodeTowers.find((n) => !n.powered && !(inventory.nodeBatteries[n.id] > 0)) || nodeTowers.find((n) => !n.powered) || null;
+}
+
+const craftingCtrl = initCraftingUI(() => inventory, getNextUnpoweredNode, (nodeId) => {
+  triggerTopAlert(`Battery for Node ${nodeId} connected to inventory!`, 'status-blue', 3.2);
 });
 
 function triggerTopAlert(text, cssClass, durationSec = 3.2) {
-  eventBannerText = text;
-  eventBannerClass = cssClass;
-  eventBannerTimer = durationSec;
+  eventBannerText = text; eventBannerClass = cssClass; eventBannerTimer = durationSec;
 }
 
 canvas.addEventListener('wheel', (e) => {
@@ -133,6 +145,7 @@ document.getElementById('launchExpeditionBtn').onclick = () => {
   soloSetupModal.classList.add('hidden');
   mode = pendingMode;
   settings = {
+    mapType: selectedMapType,
     nodeCount: parseInt(sNodes.value, 10),
     oreQty: parseInt(sOreQty.value, 10),
     oreTypes: sOreTypes.value,
@@ -148,6 +161,7 @@ document.getElementById('closeOnlineModalBtn').onclick = () => onlineModal.class
 
 document.getElementById('createRoomBtn').onclick = () => {
   roomCode = makeRoomCode();
+  settings.mapType = selectedMapType;
   document.getElementById('hostStatusText').textContent = 'Generating PeerJS room...';
   hostOnlineRoom(roomCode, (code) => {
     mode = 'ONLINE_COOP'; isHost = true;
@@ -196,12 +210,24 @@ function handleNetMessage(msg) {
 }
 
 function startStage(seed) {
-  const gen = generateProceduralCavern(seed, stage, settings.oreQty, settings.oreTypes, settings.nodeCount);
-  map = gen.grid; litZones = gen.litZones; nodeTowers = gen.nodeTowers; caveEntrance = gen.caveEntrance;
-  batteryRecipe = generateRandomBatteryRecipe(settings.oreTypes === 'ALL');
+  const gen = settings.mapType === 'GROCERY'
+    ? generateGroceryMap(seed, stage, settings.oreQty, settings.oreTypes, settings.nodeCount)
+    : generateCaveMap(seed, stage, settings.oreQty, settings.oreTypes, settings.nodeCount);
+
+  map = gen.grid;
+  mapType = gen.mapType;
+  litZones = gen.litZones;
+  nodeTowers = gen.nodeTowers;
+  caveEntrance = gen.caveEntrance;
+
+  // Assign a distinct, unique 3-ore battery recipe to EACH Node Tower!
+  const uniqueRecipes = generateUniqueNodeRecipes(nodeTowers.length, settings.oreTypes === 'ALL');
+  nodeTowers.forEach((nt, idx) => {
+    nt.recipe = uniqueRecipes[idx];
+  });
 
   stageTimeLeft = STAGE_TIME_SEC; stageEnded = true; flares = []; particles = []; bloodDrops = [];
-  inventory = { fuel: 3, yellow: 0, red: 0, green: 0, blue: 0, batteries: 0 };
+  inventory = { fuel: 3, yellow: 0, red: 0, green: 0, blue: 0, batteries: 0, nodeBatteries: {} };
   eventBannerTimer = 0;
 
   const campX = BASE_CAMP.c * TILE + TILE / 2, campY = BASE_CAMP.r * TILE + TILE / 2;
@@ -223,9 +249,12 @@ function startStage(seed) {
 
   playMinecartCutscene(miners, stage, false, () => {
     stageEnded = false; lastTick = Date.now();
+    const firstNode = nodeTowers[0];
     const banner = document.getElementById('objectiveBanner');
-    document.getElementById('objPopTitle').textContent = `DEPTH ${stage} CIRCUIT BRIEFING`;
-    document.getElementById('objPopBody').innerHTML = renderRecipeGemsHTML(batteryRecipe);
+    document.getElementById('objPopTitle').textContent = `DEPTH ${stage} — ${mapType === 'GROCERY' ? 'DISTORTED STORE' : 'ABYSSAL CAVE'}`;
+    document.getElementById('objPopBody').innerHTML = firstNode
+      ? renderRecipeGemsHTML(firstNode.recipe, `NODE 1 RECIPE`)
+      : 'ESCAPE THE CAVERN';
     banner.style.opacity = '1'; banner.classList.remove('hidden');
     setTimeout(() => { banner.style.opacity = '0'; setTimeout(() => banner.classList.add('hidden'), 520); }, 4200);
   });
@@ -240,7 +269,7 @@ function spawnParticles(x, y, color, count) {
 
 function damageBlock(r, c, broadcast = true, byMonster = false, instantBreak = false) {
   const cell = map[r]?.[c];
-  if (!cell || cell.kind !== 'block') return;
+  if (!cell || (cell.kind !== 'block' && cell.kind !== 'supply_box')) return;
   cell.hp = instantBreak ? 0 : cell.hp - 1;
   screenShake = Math.max(screenShake, byMonster ? 6 : 2);
   playSound(byMonster ? 110 : 220, 'square', 0.08, 0.05, 75);
@@ -277,20 +306,26 @@ function handleInteractKey() {
   for (const m of miners) {
     if (m.downed) continue;
     for (const nt of nodeTowers) {
-      if (!nt.powered && Math.hypot(m.x - nt.x, m.y - nt.y) < 48 && inventory.batteries >= 1) {
-        inventory.batteries -= 1; nt.powered = true; totalScore += 350;
-        playSound(840, 'triangle', 0.25, 0.09, 1320);
-        spawnParticles(nt.x, nt.y, '#38bdf8', 24);
+      if (!nt.powered && Math.hypot(m.x - nt.x, m.y - nt.y) < 48) {
+        if ((inventory.nodeBatteries[nt.id] || 0) >= 1) {
+          inventory.nodeBatteries[nt.id] -= 1;
+          inventory.batteries = Math.max(0, inventory.batteries - 1);
+          nt.powered = true;
+          totalScore += 350;
+          playSound(840, 'triangle', 0.25, 0.09, 1320);
+          spawnParticles(nt.x, nt.y, '#38bdf8', 24);
 
-        const allDone = nodeTowers.every((n) => n.powered);
-        if (allDone) {
-          triggerTopAlert(`Node ${nt.id} Cleared — Batteries connected! You Must now escape!`, 'status-green', 5.0);
+          const allDone = nodeTowers.every((n) => n.powered);
+          if (allDone) {
+            triggerTopAlert(`Node ${nt.id} Cleared — Batteries connected! You Must now escape!`, 'status-green', 5.0);
+          } else {
+            triggerTopAlert(`Node ${nt.id} Cleared! Batteries connected!`, 'status-blue', 3.5);
+          }
+          if (mode === 'ONLINE_COOP') sendNet({ type: 'WIRE_NODE', nodeId: nt.id });
+          return;
         } else {
-          triggerTopAlert(`Node ${nt.id} Cleared! Batteries connected!`, 'status-blue', 3.5);
+          triggerTopAlert(`Need Node ${nt.id}'s specific Battery! Press [R]`, 'status-red', 2.5);
         }
-
-        if (mode === 'ONLINE_COOP') sendNet({ type: 'WIRE_NODE', nodeId: nt.id });
-        return;
       }
     }
 
@@ -418,11 +453,15 @@ function loop() {
     }
   }
 
-  // Update HUD & Red/Blue/Green Top Status Banner
+  // Update HUD & Next Node Recipe Display
   const poweredCount = nodeTowers.filter((n) => n.powered).length;
+  const nextNode = getNextUnpoweredNode();
   document.getElementById('stageNumText').textContent = stage;
   document.getElementById('objectiveText').textContent = `NODES: ⚡ ${poweredCount}/${nodeTowers.length}`;
-  document.getElementById('recipeVisualWrap').innerHTML = renderRecipeGemsHTML(batteryRecipe);
+  document.getElementById('recipeVisualWrap').innerHTML = nextNode
+    ? renderRecipeGemsHTML(nextNode.recipe, `NODE ${nextNode.id}`)
+    : renderRecipeGemsHTML(null);
+
   document.getElementById('hudCoinsText').textContent = profile.coins;
   document.getElementById('cntFuel').textContent = inventory.fuel;
   document.getElementById('cntMed').textContent = profile.medikits;
@@ -440,7 +479,6 @@ function loop() {
   const partner = miners.find((p) => p !== me);
   if (me) document.getElementById('lanternGaugeFill').style.width = `${Math.round(me.lantern)}%`;
 
-  // Priority-ranked Top Upper Status (Red / Blue / Green)
   const dangerInd = document.getElementById('dangerIndicator');
   const isChasing = dwellers.some((d) => d.state === 'HUNTING');
   if (isChasing) {
@@ -452,6 +490,9 @@ function loop() {
   } else if (gateOpen) {
     dangerInd.textContent = 'You Must now escape!';
     dangerInd.className = 'status-green';
+  } else if (me && me.inVent) {
+    dangerInd.textContent = 'HIDDEN IN AIR VENT (SAFE)';
+    dangerInd.className = 'status-blue';
   } else if (me) {
     if (me.lantern >= 75) {
       dangerInd.textContent = 'Torch Battery FULL';
@@ -483,7 +524,7 @@ function loop() {
   }
 
   renderCavern(ctx, canvas, {
-    mode, isHost, zoom, map, litZones, nodeTowers, gateOpen, caveEntrance, minecart, miners, dwellers, flares, particles, bloodDrops, screenShake
+    mode, isHost, zoom, map, mapType, litZones, nodeTowers, gateOpen, caveEntrance, minecart, miners, dwellers, flares, particles, bloodDrops, screenShake
   });
   if (gameActive) requestAnimationFrame(loop);
 }

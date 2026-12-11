@@ -16,16 +16,9 @@ export function spawnDwellers(count, stage, difficulty = 'NORMAL') {
   return Array.from({ length: count }, (_, i) => {
     const sp = corners[i % corners.length];
     return {
-      x: sp.c * TILE,
-      y: sp.r * TILE,
-      form: 'AMOEBA',
-      morphProgress: 0,
-      state: 'STALKING',
-      difficulty,
-      watchTimer: 0,
-      breakTimer: 0,
-      speed: baseSpd + Math.min(0.45, (stage - 1) * 0.06),
-      tendrilPhase: i * 1.5
+      x: sp.c * TILE, y: sp.r * TILE, form: 'AMOEBA', morphProgress: 0, state: 'STALKING',
+      difficulty, watchTimer: 0, breakTimer: 0,
+      speed: baseSpd + Math.min(0.45, (stage - 1) * 0.06), tendrilPhase: i * 1.5
     };
   });
 }
@@ -36,10 +29,14 @@ export function updateDwellers(dwellers, miners, map, litZones, flares, dt, onSm
 
   for (const dw of dwellers) {
     dw.tendrilPhase += 0.14;
-    const activeMiners = miners.filter((m) => !m.downed);
-    if (!activeMiners.length) return;
+    // Ignore miners hidden inside vents!
+    const exposedMiners = miners.filter((m) => !m.downed && !m.inVent);
+    if (!exposedMiners.length) {
+      dw.state = 'STALKING';
+      continue;
+    }
 
-    const target = activeMiners.reduce((best, m) =>
+    const target = exposedMiners.reduce((best, m) =>
       Math.hypot(m.x - dw.x, m.y - dw.y) < Math.hypot(best.x - dw.x, best.y - dw.y) ? m : best
     );
 
@@ -51,10 +48,7 @@ export function updateDwellers(dwellers, miners, map, litZones, flares, dt, onSm
 
     if (dist < 280) {
       heartbeatTimer -= dt;
-      if (heartbeatTimer <= 0) {
-        heartbeatTimer = Math.max(0.35, dist / 240);
-        playSound(56, 'sine', 0.14, 0.1, 30);
-      }
+      if (heartbeatTimer <= 0) { heartbeatTimer = Math.max(0.35, dist / 240); playSound(56, 'sine', 0.14, 0.1, 30); }
     }
 
     const kc = Math.floor(dw.x / TILE), kr = Math.floor(dw.y / TILE);
@@ -80,14 +74,11 @@ export function updateDwellers(dwellers, miners, map, litZones, flares, dt, onSm
         return;
       }
     } else if (dist > 140) {
-      const dx = target.x - dw.x, dy = target.y - dw.y;
+      const dx = target.x - dw.x, dy = dw.y - dw.y;
       moveWithRocks(dw, map, dw.x + (dx / dist) * (dw.speed * 0.82), dw.y + (dy / dist) * (dw.speed * 0.82), true, onSmashBlock);
     } else {
       dw.watchTimer += dt;
-      if (dw.watchTimer > 2.6) {
-        dw.state = 'HUNTING';
-        playSound(540, 'sawtooth', 0.4, 0.08, 120);
-      }
+      if (dw.watchTimer > 2.6) { dw.state = 'HUNTING'; playSound(540, 'sawtooth', 0.4, 0.08, 120); }
     }
   }
 }
@@ -97,18 +88,19 @@ function moveWithRocks(dw, map, nx, ny, canSmash, onSmashBlock) {
   const tile = map[tr]?.[tc];
   if (!tile) return;
 
+  // Dweller K5 can NEVER enter 'vent' tiles or break 'bedrock' shelving!
+  if (tile.kind === 'vent' || tile.kind === 'bedrock') return;
+
   if (tile.kind === 'floor' || tile.kind === 'bridge') {
     dw.x = nx;
     dw.y = ny;
     dw.breakTimer = 0;
-  } else if (tile.kind === 'block' && canSmash) {
-    // Miner swings every 16 frames -> 1% slower is ~16.16 frames (17 frames)
+  } else if ((tile.kind === 'block' || tile.kind === 'supply_box') && canSmash) {
     const swingFrames = dw.difficulty === 'HARDCORE' ? 12 : 17;
     dw.breakTimer += 1;
     if (dw.breakTimer >= swingFrames) {
       dw.breakTimer = 0;
       if (dw.difficulty === 'HARDCORE') {
-        // Hardcore breaks the target block + all 8 surrounding blocks in every direction at once!
         for (let dr = -1; dr <= 1; dr++) {
           for (let dc = -1; dc <= 1; dc++) {
             onSmashBlock(tr + dr, tc + dc, true);
