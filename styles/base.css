@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Creepster&family=Inter:wght@600;800&family=JetBrains+Mono:wght@600;800&display=swap');
+
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+body {
+  background-color: #030305;
+  color: #f4f4f5;
+  font-family: 'Inter', sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+.hidden { display: none !important; }
+
+#menuSceneCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; }
+
+.side-ad {
+  position: fixed; top: 50%; transform: translateY(-50%); width: 135px; height: 540px;
+  background: rgba(10, 10, 14, 0.55); backdrop-filter: blur(10px); border: 1px dashed rgba(255, 255, 255, 0.12);
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #52525b; line-height: 1.7; z-index: 15;
+}
+.left-ad { left: 12px; }
+.right-ad { right: 12px; }
+@media (max-width: 1260px) { .side-ad { display: none; } }
+
+#gameScreen {
+  position: relative; z-index: 20; display: flex; flex-direction: column; align-items: center;
+  background: #040406; border: 1px solid #27272a; border-radius: 12px; overflow: hidden; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.98);
+}
+.canvas-wrap { position: relative; width: 900px; max-width: 96vw; height: 540px; }
+canvas#gameCanvas { display: block; width: 100%; height: 100%; background: #030305; }
+.jumpscare-layer { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 35; pointer-events: none; }

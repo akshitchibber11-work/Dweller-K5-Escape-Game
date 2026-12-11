@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cave Dweller Survival // DWELLER K5</title>
+  <link rel="stylesheet" href="/styles/base.css" />
+  <link rel="stylesheet" href="/styles/glass.css" />
+  <link rel="stylesheet" href="/styles/hud.css" />
+</head>
+<body>
+  <canvas id="menuSceneCanvas"></canvas>
+
+  <aside class="side-ad left-ad"><span>AD SLOT<br/>160 x 600</span></aside>
+  <aside class="side-ad right-ad"><span>AD SLOT<br/>160 x 600</span></aside>
+
+  <!-- PHOTOSENSITIVITY & HORROR AUDIO DISCLAIMER -->
+  <div id="disclaimerModal" class="glass-modal">
+    <div class="badge">⚠️ CONTENT &amp; PHOTOSENSITIVITY WARNING</div>
+    <h2>HORROR &amp; FLASHING LIGHTS</h2>
+    <p class="desc" style="font-size:12px; line-height:1.6;">
+      This game contains sudden jumpscares, disturbing horror audio, darkness, and intense flashing lights that may trigger discomfort or photosensitive reactions.
+    </p>
+    <button id="acceptDisclaimerBtn" class="btn amber">I UNDERSTAND — ENTER</button>
+  </div>
+
+  <!-- CREEPY MINIMALIST HOME SPLASH -->
+  <div id="splashPlayWrap" class="splash-center hidden">
+    <div class="splash-stack">
+      <div class="splash-main-title">CAVE DWELLER SURVIVAL</div>
+      <div class="bleed-tagline">Can you survive it?</div>
+      <button id="splashPlayBtn" class="splash-play-btn">▶ PLAY</button>
+      <p class="splash-micro-copy">Explore the depth of caves and craft and survive with your friends.</p>
+    </div>
+  </div>
+
+  <!-- BATTERY SPLIT-DOOR TRANSITION -->
+  <div id="batteryDoorOverlay" class="battery-doors hidden">
+    <div class="door-half door-left"></div>
+    <div class="door-half door-right"><div class="bat-terminal">⚡</div></div>
+  </div>
+
+  <!-- DWELLER K5 MENU -->
+  <div id="lobby" class="glass-panel hidden">
+    <div class="top-nav-row">
+      <button id="googleAuthBtn" class="glass-btn mini">🔐 GOOGLE SIGN IN (SAVE)</button>
+      <div class="nav-actions">
+        <button id="openGuideBtn" class="glass-btn mini">📖 GUIDE</button>
+        <button id="openShopBtn" class="glass-btn mini gold-border">🛒 ARMORY (🪙 <span id="menuCoinsText">0</span>)</button>
+      </div>
+    </div>
+
+    <h1 class="bleeding-header">DWELLER K5</h1>
+    <p id="saveStatusHint" class="save-warning">GUEST MODE — SIGN IN WITH GOOGLE TO SAVE PROGRESS</p>
+
+    <div class="stats-strip">
+      <span>🪙 <strong id="topCoinsText">0</strong></span>
+      <span>🏆 <strong id="bestScoreText">0</strong></span>
+      <span>🔦 LV.<strong id="torchLvText">1</strong></span>
+      <span>➕ <strong id="medkitCountText">0</strong></span>
+    </div>
+
+    <div class="mode-grid two-col">
+      <div class="glass-card">
+        <h3>SOLO DESCENT</h3>
+        <p class="desc">Enter the abyss alone. Mine ores, craft batteries, and survive Dweller K5.</p>
+        <button id="openSoloSetupBtn" class="btn amber">PLAY SOLO</button>
+      </div>
+
+      <div class="glass-card">
+        <h3>CO-OP MODE</h3>
+        <p class="desc">Play together on the <strong>Same PC (Split-Screen)</strong> or <strong>Online Multiplayer</strong>.</p>
+        <div class="btn-pair">
+          <button id="openSamePcSetupBtn" class="btn stone">SAME PC (SPLIT)</button>
+          <button id="openOnlineModalBtn" class="btn amber">MULTIPLAYER</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SOLO / SAME-PC SETUP MODAL -->
+  <div id="soloSetupModal" class="glass-modal hidden">
+    <h2 id="setupModalTitle">⛏️ EXPEDITION SETUP</h2>
+    <div class="setup-identity-row">
+      <div class="field-box">
+        <label>MINER NAME</label>
+        <input id="playerNameInput" type="text" maxlength="10" value="MINER 1" />
+      </div>
+      <div class="field-box">
+        <label>SUIT COLOR</label>
+        <div id="colorSwatchRow" class="swatch-row">
+          <button type="button" class="swatch active" data-color="#ea580c" style="background:#ea580c"></button>
+          <button type="button" class="swatch" data-color="#0284c7" style="background:#0284c7"></button>
+          <button type="button" class="swatch" data-color="#dc2626" style="background:#dc2626"></button>
+          <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a"></button>
+          <button type="button" class="swatch" data-color="#9333ea" style="background:#9333ea"></button>
+        </div>
+      </div>
+      <div id="p2NameBox" class="field-box hidden">
+        <label>PARTNER NAME</label>
+        <input id="p2NameInput" type="text" maxlength="10" value="MINER 2" />
+      </div>
+    </div>
+
+    <div class="config-grid">
+      <div class="cfg-row"><label>⚡ CIRCUIT NODES: <strong id="cfgNodesVal">2</strong></label><input id="cfgNodesSlider" type="range" min="1" max="5" value="2" /></div>
+      <div class="cfg-row"><label>💎 ORE QUANTITY: <strong id="cfgOreQtyVal">26</strong></label><input id="cfgOreQtySlider" type="range" min="12" max="55" step="4" value="26" /></div>
+      <div class="cfg-row"><label>🎨 ORE POOL</label>
+        <select id="cfgOreTypesSelect" class="dark-select">
+          <option value="ALL">ALL 4 ORES (Y, R, G, B)</option>
+          <option value="NO_BLUE">3 ORES (Y, R, G)</option>
+        </select>
+      </div>
+      <div class="cfg-row"><label>👁️ DWELLER K5 COUNT: <strong id="cfgDwellerVal">1</strong></label><input id="cfgDwellerSlider" type="range" min="1" max="4" value="1" /></div>
+    </div>
+
+    <div class="modal-btn-row">
+      <button id="launchExpeditionBtn" class="btn amber">START EXPEDITION</button>
+      <button id="closeSetupModalBtn" class="glass-btn mini">BACK</button>
+    </div>
+  </div>
+
+  <!-- PEERJS MULTIPLAYER MODAL -->
+  <div id="onlineModal" class="glass-modal hidden">
+    <h2>🌐 CO-OP MULTIPLAYER ROOM</h2>
+    <div class="online-split">
+      <div class="glass-card">
+        <h3>HOST ROOM</h3>
+        <button id="createRoomBtn" class="btn amber">CREATE ROOM CODE</button>
+        <div id="hostRoomBox" class="room-box hidden">
+          <span>CODE: <strong id="roomCodeText">-----</strong></span>
+          <button id="copyCodeBtn" class="glass-btn mini">COPY</button>
+        </div>
+        <p id="hostStatusText" class="status">Generate a 5-digit code to invite your friend.</p>
+      </div>
+      <div class="glass-card">
+        <h3>JOIN ROOM</h3>
+        <input id="joinCodeInput" type="text" maxlength="6" placeholder="PASTE CODE" />
+        <button id="joinRoomBtn" class="btn stone">JOIN</button>
+        <p id="joinStatusText" class="status"></p>
+      </div>
+    </div>
+    <button id="closeOnlineModalBtn" class="glass-btn mini">CLOSE</button>
+  </div>
+
+  <!-- ILLUSTRATED FLIPBOOK GUIDE -->
+  <div id="flipbookModal" class="glass-modal hidden">
+    <div class="book-header">
+      <span id="bookPageIndicator">PAGE 1 / 4</span>
+      <h2>📖 SURVIVAL FLIPBOOK</h2>
+    </div>
+    <canvas id="flipbookCanvas" width="560" height="230" class="book-canvas"></canvas>
+    <p id="flipbookCaption" class="book-caption"></p>
+    <div class="modal-btn-row">
+      <button id="bookPrevBtn" class="glass-btn mini">◀ PREV</button>
+      <button id="bookNextBtn" class="btn amber">NEXT ▶</button>
+      <button id="bookCloseBtn" class="glass-btn mini">CLOSE</button>
+    </div>
+  </div>
+
+  <!-- ARMORY SHOP -->
+  <div id="shopModal" class="glass-modal hidden">
+    <h2>🛒 MINER ARMORY</h2>
+    <p class="subtitle">BALANCE: 🪙 <strong id="shopCoinsText">0</strong></p>
+    <div class="shop-grid two-col">
+      <div class="glass-card">
+        <h3>🔦 TORCH BATTERY</h3>
+        <p class="desc">Extends light duration &amp; radius. Current: <strong>Lv.<span id="shopTorchLv">1</span></strong></p>
+        <button id="buyTorchBtn" class="btn amber">UPGRADE (🪙 <span id="torchCostText">60</span>)</button>
+      </div>
+      <div class="glass-card">
+        <h3>➕ MEDIKIT</h3>
+        <p class="desc">Self-revive on death or heal downed friend. Owned: <strong><span id="shopMedkitOwned">0</span></strong></p>
+        <button id="buyMedkitBtn" class="btn stone">BUY +1 (🪙 50)</button>
+      </div>
+    </div>
+    <button id="closeShopBtn" class="glass-btn mini">CLOSE</button>
+  </div>
+
+  <!-- ACTIVE CAVERN SCREEN -->
+  <div id="gameScreen" class="hidden">
+    <div id="topHud">
+      <div class="hud-left">
+        <span class="stage-tag">DEPTH <strong id="stageNumText">1</strong></span>
+        <span id="objectiveText" class="obj-text">NODES: ⚡ 0/2</span>
+        <div id="recipeVisualWrap" class="recipe-pill" title="Required Ores for 1 Battery"></div>
+      </div>
+      <div class="hud-center"><span id="dangerIndicator" class="safe-badge">🕯️ TORCH LIT</span></div>
+      <div class="hud-right">
+        <span>TIME: <strong id="timerText">04:00</strong></span>
+        <span>🪙 <strong id="hudCoinsText">0</strong></span>
+        <button id="exitBtn" class="exit-btn">EXIT</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="900" height="540"></canvas>
+      <canvas id="cutsceneCanvas" width="900" height="540" class="jumpscare-layer hidden"></canvas>
+      <canvas id="jumpscareCanvas" width="900" height="540" class="jumpscare-layer hidden"></canvas>
+
+      <!-- 3x3 CRAFTING TABLE [R] -->
+      <div id="craftingModal" class="craft-overlay hidden">
+        <h3>⚒️ 3×3 CIRCUIT CRAFTING [R]</h3>
+        <div id="craftRecipeVisual" class="craft-hint"></div>
+        <div class="craft-workspace">
+          <div class="craft-inv">
+            <button class="ore-slot active" data-ore="yellow"><span class="gem-icon yellow"></span> Y: <strong id="invY">0</strong></button>
+            <button class="ore-slot" data-ore="red"><span class="gem-icon red"></span> R: <strong id="invR">0</strong></button>
+            <button class="ore-slot" data-ore="green"><span class="gem-icon green"></span> G: <strong id="invG">0</strong></button>
+            <button class="ore-slot" data-ore="blue"><span class="gem-icon blue"></span> B: <strong id="invB">0</strong></button>
+            <button id="clearGridBtn" class="glass-btn mini">CLEAR</button>
+          </div>
+          <div id="craftGrid3x3" class="grid-3x3"></div>
+          <div class="craft-output-box">
+            <div id="craftOutputSlot" class="output-slot">EMPTY</div>
+            <button id="takeCraftedBtn" class="btn amber" disabled>CRAFT</button>
+          </div>
+        </div>
+        <button id="closeCraftBtn" class="glass-btn mini">RESUME [R]</button>
+      </div>
+
+      <div id="objectiveBanner" class="objective-popup hidden">
+        <div class="obj-pop-title" id="objPopTitle">DEPTH 1 OBJECTIVE</div>
+        <div class="obj-pop-body" id="objPopBody">CRAFT BATTERIES TO POWER ALL NODES</div>
+        <div class="obj-pop-sub">[R] CRAFTING TABLE | [E] WIRE NODE / BOARD CART | [F] DROP FLARE</div>
+      </div>
+
+      <div id="screenVignette" class="vignette-overlay"></div>
+
+      <div id="knockdownBanner" class="knockdown-box hidden">
+        <div class="kd-title">🩸 PARTNER DOWNED!</div>
+        <div class="kd-sub">FOLLOW THE PURPLE ARROW &amp; PRESS [E] WITH MEDIKIT</div>
+        <div class="kd-bar-bg"><div id="kdBarFill" class="kd-bar-fill"></div></div>
+        <div class="kd-timer"><strong id="kdTimerText">20.0</strong>s REMAINING</div>
+      </div>
+
+      <!-- Mobile / Touch Devices Only (Hidden on PC Desktop via CSS media query) -->
+      <div id="mobileControls" class="mobile-hud">
+        <div id="touchJoystickZone" class="joy-zone"><div id="touchJoyKnob" class="joy-knob"></div></div>
+        <div class="mobile-btns">
+          <button id="mBtnCraft" class="m-btn">⚒️[R]</button>
+          <button id="mBtnFlare" class="m-btn">🕯️[F]</button>
+          <button id="mBtnUse" class="m-btn amber-m">⚡[E]</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bottomBar">
+      <div class="gauge-wrap"><div id="lanternGaugeFill" class="gauge-fill"></div></div>
+      <div class="res-row" style="gap:14px; flex-wrap:wrap; justify-content:center;">
+        <div class="res-item"><span class="gem-icon fuel"></span><span id="cntFuel">3</span></div>
+        <div class="res-item"><span class="gem-icon med"></span><span id="cntMed">0</span></div>
+        <div class="res-item"><span class="gem-icon yellow"></span><span id="cntYellow">0</span></div>
+        <div class="res-item"><span class="gem-icon red"></span><span id="cntRed">0</span></div>
+        <div class="res-item"><span class="gem-icon green"></span><span id="cntGreen">0</span></div>
+        <div class="res-item"><span class="gem-icon blue"></span><span id="cntBlue">0</span></div>
+        <button id="openCraftHudBtn" class="craft-pill">⚒️ 3×3 CRAFT [R] | 🔋 <strong id="cntBat">0</strong></button>
+      </div>
+    </div>
+
+    <div id="endOverlay" class="glass-modal hidden">
+      <h2 id="endTitle">CONSUMED BY DWELLER K5</h2>
+      <p id="endSub">SLAIN IN THE DARKNESS</p>
+      <div class="end-stats">
+        <div>COINS EARNED: <strong id="endCoinsEarned">+0 🪙</strong></div>
+        <div>TOTAL SCORE: <strong id="endScore">0</strong></div>
+      </div>
+      <div class="modal-btn-row">
+        <button id="medkitSelfReviveBtn" class="btn stone hidden">➕ USE MEDIKIT (<span id="endMedkitCnt">0</span>)</button>
+        <button id="adSelfReviveBtn" class="btn reward pulse hidden">🎬 WATCH AD TO REVIVE</button>
+        <button id="endShopBtn" class="btn stone">🛒 ARMORY</button>
+        <button id="retryBtn" class="btn amber">TRY AGAIN</button>
+      </div>
+    </div>
+
+    <div id="adOverlay" class="glass-modal hidden">
+      <div class="badge">SPONSORED REWARDED AD</div>
+      <h3>SELF-REVIVING AT BASE CAMP...</h3>
+      <p>Resuming in <strong id="adCountdownText">3</strong>s</p>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

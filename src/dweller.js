@@ -1,0 +1,76 @@
+import { COLS, ROWS, TILE, BASE_CAMP } from './config.js';
+import { playSound } from './audio.js';
+
+let heartbeatTimer = 0;
+
+export function spawnDwellers(count, stage) {
+  const corners = [{ c: 5, r: 5 }, { c: COLS - 6, r: 5 }, { c: 5, r: ROWS - 6 }, { c: COLS - 6, r: ROWS - 6 }];
+  return Array.from({ length: count }, (_, i) => {
+    const sp = corners[i % corners.length];
+    return {
+      x: sp.c * TILE, y: sp.r * TILE, form: 'AMOEBA', morphProgress: 0, state: 'STALKING',
+      watchTimer: 0, breakTimer: 0, speed: 1.7 + Math.min(0.8, stage * 0.1), tendrilPhase: i * 1.5
+    };
+  });
+}
+
+export function updateDwellers(dwellers, miners, map, litZones, flares, dt, onSmashBlock, onCatchMiner) {
+  if (!miners.length) return;
+  const campX = BASE_CAMP.c * TILE + TILE / 2, campY = BASE_CAMP.r * TILE + TILE / 2;
+
+  for (const dw of dwellers) {
+    dw.tendrilPhase += 0.14;
+    const activeMiners = miners.filter((m) => !m.downed);
+    if (!activeMiners.length) return;
+
+    const target = activeMiners.reduce((best, m) =>
+      Math.hypot(m.x - dw.x, m.y - dw.y) < Math.hypot(best.x - dw.x, best.y - dw.y) ? m : best
+    );
+
+    const dist = Math.hypot(target.x - dw.x, target.y - dw.y);
+    const inSafeLight =
+      Math.hypot(target.x - campX, target.y - campY) < 92 ||
+      litZones.some((lz) => Math.hypot(target.x - lz.x, target.y - lz.y) < lz.r * 0.85) ||
+      flares.some((fl) => Math.hypot(target.x - fl.x, target.y - fl.y) < 130);
+
+    if (dist < 280) {
+      heartbeatTimer -= dt;
+      if (heartbeatTimer <= 0) { heartbeatTimer = Math.max(0.32, dist / 240); playSound(56, 'sine', 0.14, 0.1, 30); }
+    }
+
+    const kc = Math.floor(dw.x / TILE), kr = Math.floor(dw.y / TILE);
+    const shouldBeHumanoid = map[kr]?.[kc]?.kind === 'bridge' || dw.state === 'HUNTING';
+    dw.form = shouldBeHumanoid ? 'HUMANOID' : 'AMOEBA';
+    dw.morphProgress += ((shouldBeHumanoid ? 1 : 0) - dw.morphProgress) * 0.08;
+
+    if (inSafeLight || dw.state === 'FLEEING') {
+      const dx = dw.x - target.x, dy = dw.y - target.y, d = Math.hypot(dx, dy) || 1;
+      moveWithRocks(dw, map, dw.x + (dx / d) * dw.speed * 1.3, dw.y + (dy / d) * dw.speed * 1.3, false, onSmashBlock);
+      if (dist > 340) { dw.state = 'STALKING'; dw.watchTimer = 0; }
+      continue;
+    }
+
+    if (target.lantern < 42 || dw.state === 'HUNTING') {
+      dw.state = 'HUNTING';
+      const dx = target.x - dw.x, dy = target.y - dw.y;
+      if (dist > 18) moveWithRocks(dw, map, dw.x + (dx / dist) * (dw.speed * 1.25), dw.y + (dy / dist) * (dw.speed * 1.25), true, onSmashBlock);
+      else { onCatchMiner(dw, target); return; }
+    } else if (dist > 140) {
+      const dx = target.x - dw.x, dy = target.y - dw.y;
+      moveWithRocks(dw, map, dw.x + (dx / dist) * (dw.speed * 0.85), dw.y + (dy / dist) * (dw.speed * 0.85), true, onSmashBlock);
+    } else {
+      dw.watchTimer += dt;
+      if (dw.watchTimer > 2.5) { dw.state = 'HUNTING'; playSound(540, 'sawtooth', 0.4, 0.08, 120); }
+    }
+  }
+}
+
+function moveWithRocks(dw, map, nx, ny, canSmash, onSmashBlock) {
+  const tc = Math.floor(nx / TILE), tr = Math.floor(ny / TILE);
+  const tile = map[tr]?.[tc];
+  if (!tile) return;
+  if (tile.kind === 'floor' || tile.kind === 'bridge') { dw.x = nx; dw.y = ny; dw.breakTimer = 0; }
+  else if (tile.kind === 'block' && canSmash) {
+    if (++dw.breakTimer >= 22) { dw.breakTimer = 0; onSmashBlock(tr, tc); }
+  }
+}
