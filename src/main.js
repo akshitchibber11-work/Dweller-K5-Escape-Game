@@ -17,13 +17,11 @@ saveProfile();
 startMenuScene();
 initFlipbook();
 
-// Disclaimer -> Creepy Minimalist Play Splash
 document.getElementById('acceptDisclaimerBtn').onclick = () => {
   document.getElementById('disclaimerModal').classList.add('hidden');
   document.getElementById('splashPlayWrap').classList.remove('hidden');
 };
 
-// Supabase Google Auth
 checkExistingSession(async (user) => {
   const cloudData = await loadCloudProfile(user.id);
   if (cloudData) setProfileData(cloudData);
@@ -44,7 +42,6 @@ document.getElementById('googleAuthBtn').onclick = () => {
   });
 };
 
-// Play Button -> Battery Door Split Open -> Dweller K5 Menu
 document.getElementById('splashPlayBtn').onclick = () => {
   playSound(320, 'triangle', 0.25, 0.08, 640);
   document.getElementById('splashPlayWrap').classList.add('hidden');
@@ -57,7 +54,6 @@ document.getElementById('splashPlayBtn').onclick = () => {
   }));
 };
 
-// Shop & Setup Modals
 const shopModal = document.getElementById('shopModal');
 const soloSetupModal = document.getElementById('soloSetupModal');
 const onlineModal = document.getElementById('onlineModal');
@@ -84,6 +80,7 @@ const sNodes = document.getElementById('cfgNodesSlider');
 const sOreQty = document.getElementById('cfgOreQtySlider');
 const sOreTypes = document.getElementById('cfgOreTypesSelect');
 const sDwell = document.getElementById('cfgDwellerSlider');
+const sDwellDiff = document.getElementById('cfgDwellerDiffSelect');
 sNodes.oninput = () => (document.getElementById('cfgNodesVal').textContent = sNodes.value);
 sOreQty.oninput = () => (document.getElementById('cfgOreQtyVal').textContent = sOreQty.value);
 sDwell.oninput = () => (document.getElementById('cfgDwellerVal').textContent = sDwell.value);
@@ -103,21 +100,29 @@ document.getElementById('openSamePcSetupBtn').onclick = () => {
 };
 document.getElementById('closeSetupModalBtn').onclick = () => soloSetupModal.classList.add('hidden');
 
-// Game State
 let mode = 'SOLO', isHost = true, roomCode = '', zoom = 1.15;
 let stage = 1, totalScore = 0, stageTimeLeft = STAGE_TIME_SEC;
 let gameActive = false, stageEnded = false, screenShake = 0, usedAdSelfRevive = false;
-let settings = { nodeCount: 2, oreQty: 26, oreTypes: 'ALL', dwellers: 1 };
+let settings = { nodeCount: 2, oreQty: 26, oreTypes: 'ALL', dwellers: 1, dwellerDiff: 'NORMAL' };
 
 let map = [], litZones = [], nodeTowers = [], caveEntrance = null, minecart = null;
 let batteryRecipe = { yellow: 1, red: 1, green: 1, blue: 0 };
 let inventory = { fuel: 3, yellow: 0, red: 0, green: 0, blue: 0, batteries: 0 };
 let flares = [], particles = [], bloodDrops = [], miners = [], dwellers = [];
+let eventBannerText = '', eventBannerClass = 'status-blue', eventBannerTimer = 0;
 const keys = {};
 
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-const craftingCtrl = initCraftingUI(() => inventory, () => batteryRecipe, () => {});
+const craftingCtrl = initCraftingUI(() => inventory, () => batteryRecipe, () => {
+  triggerTopAlert('Batteries connected to inventory!', 'status-blue', 3.0);
+});
+
+function triggerTopAlert(text, cssClass, durationSec = 3.2) {
+  eventBannerText = text;
+  eventBannerClass = cssClass;
+  eventBannerTimer = durationSec;
+}
 
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
@@ -127,12 +132,17 @@ canvas.addEventListener('wheel', (e) => {
 document.getElementById('launchExpeditionBtn').onclick = () => {
   soloSetupModal.classList.add('hidden');
   mode = pendingMode;
-  settings = { nodeCount: parseInt(sNodes.value, 10), oreQty: parseInt(sOreQty.value, 10), oreTypes: sOreTypes.value, dwellers: parseInt(sDwell.value, 10) };
+  settings = {
+    nodeCount: parseInt(sNodes.value, 10),
+    oreQty: parseInt(sOreQty.value, 10),
+    oreTypes: sOreTypes.value,
+    dwellers: parseInt(sDwell.value, 10),
+    dwellerDiff: sDwellDiff.value
+  };
   isHost = true; stage = 1; totalScore = 0; usedAdSelfRevive = false;
   startStage(Math.floor(Math.random() * 999999) + 1);
 };
 
-// PeerJS Multiplayer Room
 document.getElementById('openOnlineModalBtn').onclick = () => onlineModal.classList.remove('hidden');
 document.getElementById('closeOnlineModalBtn').onclick = () => onlineModal.classList.add('hidden');
 
@@ -165,9 +175,7 @@ document.getElementById('joinRoomBtn').onclick = () => {
   if (code.length < 4) return;
   roomCode = code; mode = 'ONLINE_COOP'; isHost = false;
   document.getElementById('joinStatusText').textContent = `Connecting to ${code}...`;
-  joinOnlineRoom(code, () => {
-    onlineModal.classList.add('hidden');
-  }, handleNetMessage, (err) => {
+  joinOnlineRoom(code, () => { onlineModal.classList.add('hidden'); }, handleNetMessage, (err) => {
     document.getElementById('joinStatusText').textContent = `Error: ${err.type}`;
   });
 };
@@ -179,8 +187,11 @@ function handleNetMessage(msg) {
     if (miners[0]) Object.assign(miners[0], msg.p1);
     dwellers = msg.dwellers; inventory = msg.inventory; nodeTowers = msg.nodeTowers; stageTimeLeft = msg.stageTimeLeft;
   }
-  else if (msg.type === 'DAMAGE_BLOCK') damageBlock(msg.r, msg.c, false, msg.byMonster);
-  else if (msg.type === 'WIRE_NODE') { const n = nodeTowers.find((t) => t.id === msg.nodeId); if (n) n.powered = true; }
+  else if (msg.type === 'DAMAGE_BLOCK') damageBlock(msg.r, msg.c, false, msg.byMonster, msg.instantBreak);
+  else if (msg.type === 'WIRE_NODE') {
+    const n = nodeTowers.find((t) => t.id === msg.nodeId);
+    if (n) { n.powered = true; triggerTopAlert(`Node ${n.id} Cleared!`, 'status-blue', 3.5); }
+  }
   else if (msg.type === 'SELF_REVIVE') applySelfRevive();
 }
 
@@ -191,6 +202,7 @@ function startStage(seed) {
 
   stageTimeLeft = STAGE_TIME_SEC; stageEnded = true; flares = []; particles = []; bloodDrops = [];
   inventory = { fuel: 3, yellow: 0, red: 0, green: 0, blue: 0, batteries: 0 };
+  eventBannerTimer = 0;
 
   const campX = BASE_CAMP.c * TILE + TILE / 2, campY = BASE_CAMP.r * TILE + TILE / 2;
   minecart = { x: campX - 42, y: campY };
@@ -202,7 +214,7 @@ function startStage(seed) {
     ? [createMiner('p1', p1Name, selectedSuitColor, campX, campY)]
     : [createMiner('p1', p1Name, selectedSuitColor, campX - 16, campY), createMiner('p2', p2Name, '#9333ea', campX + 16, campY)];
 
-  dwellers = spawnDwellers(settings.dwellers, stage);
+  dwellers = spawnDwellers(settings.dwellers, stage, settings.dwellerDiff || 'NORMAL');
   document.getElementById('lobby').classList.add('hidden');
   document.getElementById('gameScreen').classList.remove('hidden');
   document.getElementById('endOverlay').classList.add('hidden');
@@ -226,10 +238,11 @@ function spawnParticles(x, y, color, count) {
   }
 }
 
-function damageBlock(r, c, broadcast = true, byMonster = false) {
+function damageBlock(r, c, broadcast = true, byMonster = false, instantBreak = false) {
   const cell = map[r]?.[c];
   if (!cell || cell.kind !== 'block') return;
-  cell.hp -= 1; screenShake = Math.max(screenShake, byMonster ? 5 : 2);
+  cell.hp = instantBreak ? 0 : cell.hp - 1;
+  screenShake = Math.max(screenShake, byMonster ? 6 : 2);
   playSound(byMonster ? 110 : 220, 'square', 0.08, 0.05, 75);
   spawnParticles(c * TILE + TILE / 2, r * TILE + TILE / 2, '#a8a29e', 7);
 
@@ -243,7 +256,7 @@ function damageBlock(r, c, broadcast = true, byMonster = false) {
       spawnParticles(c * TILE + TILE / 2, r * TILE + TILE / 2, gCol, 20);
     }
   }
-  if (broadcast && mode === 'ONLINE_COOP') sendNet({ type: 'DAMAGE_BLOCK', r, c, byMonster });
+  if (broadcast && mode === 'ONLINE_COOP') sendNet({ type: 'DAMAGE_BLOCK', r, c, byMonster, instantBreak });
 }
 
 function triggerFlare() {
@@ -268,6 +281,14 @@ function handleInteractKey() {
         inventory.batteries -= 1; nt.powered = true; totalScore += 350;
         playSound(840, 'triangle', 0.25, 0.09, 1320);
         spawnParticles(nt.x, nt.y, '#38bdf8', 24);
+
+        const allDone = nodeTowers.every((n) => n.powered);
+        if (allDone) {
+          triggerTopAlert(`Node ${nt.id} Cleared — Batteries connected! You Must now escape!`, 'status-green', 5.0);
+        } else {
+          triggerTopAlert(`Node ${nt.id} Cleared! Batteries connected!`, 'status-blue', 3.5);
+        }
+
         if (mode === 'ONLINE_COOP') sendNet({ type: 'WIRE_NODE', nodeId: nt.id });
         return;
       }
@@ -348,6 +369,8 @@ function loop() {
   const now = Date.now(), dt = (now - lastTick) / 1000; lastTick = now;
   const gateOpen = nodeTowers.length > 0 && nodeTowers.every((n) => n.powered);
 
+  if (eventBannerTimer > 0) eventBannerTimer = Math.max(0, eventBannerTimer - dt);
+
   if (gameActive && !stageEnded && !craftingCtrl.isOpen()) {
     if (screenShake > 0) screenShake--;
     for (let i = particles.length - 1; i >= 0; i--) { particles[i].x += particles[i].vx; particles[i].y += particles[i].vy; if (--particles[i].life <= 0) particles.splice(i, 1); }
@@ -357,7 +380,7 @@ function loop() {
 
     const mCtxState = {
       map, litZones, flares, bloodDrops,
-      onMineBlock: (r, c) => damageBlock(r, c, true, false),
+      onMineBlock: (r, c) => damageBlock(r, c, true, false, false),
       onSlipValley: () => { screenShake = 14; },
       onBleedOut: (m) => {
         stageEnded = true;
@@ -382,7 +405,7 @@ function loop() {
     for (let i = bloodDrops.length - 1; i >= 0; i--) if ((bloodDrops[i].life -= dt) <= 0) bloodDrops.splice(i, 1);
 
     if (isHost) {
-      updateDwellers(dwellers, miners, map, litZones, flares, dt, (r, c) => damageBlock(r, c, true, true), (dw, target) => {
+      updateDwellers(dwellers, miners, map, litZones, flares, dt, (r, c, isAoE) => damageBlock(r, c, true, true, isAoE), (dw, target) => {
         screenShake = 18;
         if (miners.length > 1) {
           target.downed = true; target.bleedTimer = 20.0; dw.state = 'FLEEING';
@@ -395,7 +418,7 @@ function loop() {
     }
   }
 
-  // Update HUD & Partner Death Vignette
+  // Update HUD & Red/Blue/Green Top Status Banner
   const poweredCount = nodeTowers.filter((n) => n.powered).length;
   document.getElementById('stageNumText').textContent = stage;
   document.getElementById('objectiveText').textContent = `NODES: ⚡ ${poweredCount}/${nodeTowers.length}`;
@@ -416,6 +439,31 @@ function loop() {
   const me = isHost ? miners[0] : (miners[1] || miners[0]);
   const partner = miners.find((p) => p !== me);
   if (me) document.getElementById('lanternGaugeFill').style.width = `${Math.round(me.lantern)}%`;
+
+  // Priority-ranked Top Upper Status (Red / Blue / Green)
+  const dangerInd = document.getElementById('dangerIndicator');
+  const isChasing = dwellers.some((d) => d.state === 'HUNTING');
+  if (isChasing) {
+    dangerInd.textContent = 'Dweller K5 is chasing you!';
+    dangerInd.className = 'status-red';
+  } else if (eventBannerTimer > 0) {
+    dangerInd.textContent = eventBannerText;
+    dangerInd.className = eventBannerClass;
+  } else if (gateOpen) {
+    dangerInd.textContent = 'You Must now escape!';
+    dangerInd.className = 'status-green';
+  } else if (me) {
+    if (me.lantern >= 75) {
+      dangerInd.textContent = 'Torch Battery FULL';
+      dangerInd.className = 'status-green';
+    } else if (me.lantern >= 35) {
+      dangerInd.textContent = 'Torch Battery HALF';
+      dangerInd.className = 'status-blue';
+    } else {
+      dangerInd.textContent = 'Torch Battery LOW';
+      dangerInd.className = 'status-red';
+    }
+  }
 
   const vig = document.getElementById('screenVignette');
   const kdBox = document.getElementById('knockdownBanner');
