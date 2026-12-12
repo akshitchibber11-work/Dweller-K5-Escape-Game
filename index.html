@@ -7,14 +7,136 @@
   <link rel="stylesheet" href="/styles/base.css" />
   <link rel="stylesheet" href="/styles/glass.css" />
   <link rel="stylesheet" href="/styles/hud.css" />
+  <style>
+    /* Hero Legal Links (Yellow Hover Glow) */
+    .dk5-hero-links { margin-top: 20px; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+    .dk5-dot { color: #52525b; font-size: 12px; }
+    .dk5-hero-link { background: transparent; border: none; color: #ffffff; font-family: inherit; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; cursor: pointer; padding: 4px 6px; transition: color 0.18s ease, text-shadow 0.18s ease, transform 0.18s ease; }
+    .dk5-hero-link:hover { color: #facc15; text-shadow: 0 0 12px rgba(250, 204, 21, 0.95), 0 0 24px rgba(250, 204, 21, 0.6); transform: translateY(-1px); }
+
+    /* Nintendo Switch-Style Snap-Open Legal & Info Modal */
+    .dk5-switch-backdrop { position: fixed; inset: 0; z-index: 90; background: rgba(3, 3, 6, 0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .dk5-switch-backdrop.hidden { display: none !important; }
+    .dk5-switch-console { display: flex; align-items: stretch; width: min(760px, 95vw); max-height: 82vh; border-radius: 26px; overflow: hidden; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.95), 0 0 35px rgba(250, 204, 21, 0.16); animation: dk5SwitchSnap 0.28s cubic-bezier(0.22, 1.25, 0.36, 1) forwards; }
+    @keyframes dk5SwitchSnap { 0% { transform: scale(0.84) translateY(18px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+    .dk5-joycon { width: 26px; flex-shrink: 0; }
+    .dk5-joycon-left { background: linear-gradient(180deg, #06b6d4 0%, #0284c7 100%); border-right: 2px solid #09090b; }
+    .dk5-joycon-right { background: linear-gradient(180deg, #f43f5e 0%, #e11d48 100%); border-left: 2px solid #09090b; }
+    .dk5-switch-screen { flex: 1; background: #0c0c10; border-top: 3px solid #27272a; border-bottom: 3px solid #27272a; display: flex; flex-direction: column; color: #d4d4d8; overflow: hidden; }
+    .dk5-switch-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; background: #121218; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+    .dk5-switch-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dk5-tab { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); color: #a1a1aa; font-family: inherit; font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+    .dk5-tab:hover, .dk5-tab.active { color: #facc15; border-color: #facc15; background: rgba(250, 204, 21, 0.12); }
+    .dk5-switch-close { background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; width: 30px; height: 30px; border-radius: 50%; font-size: 14px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+    .dk5-switch-close:hover { background: #ef4444; color: #ffffff; }
+    .dk5-switch-body { padding: 20px 22px; overflow-y: auto; font-size: 12px; line-height: 1.65; text-align: left; }
+    .dk5-switch-body h3 { color: #facc15; font-size: 14px; margin: 0 0 10px 0; }
+    .dk5-switch-body p { margin: 0 0 10px 0; }
+    .dk5-switch-body ul { margin: 0; padding-left: 18px; }
+    .dk5-switch-body li { margin-bottom: 8px; }
+
+    /* Heavy Stone-Brick Cavern Doors Opening Transition */
+    .cave-door-overlay { position: fixed; inset: 0; z-index: 75; pointer-events: none; overflow: hidden; }
+    .cave-door {
+      position: absolute; top: 0; width: 50.5vw; height: 100vh;
+      background-color: #292524;
+      background-image:
+        linear-gradient(335deg, rgba(0,0,0,0.68) 23px, transparent 23px),
+        linear-gradient(155deg, rgba(12,10,9,0.78) 23px, transparent 23px),
+        linear-gradient(335deg, rgba(68,64,60,0.68) 23px, transparent 23px),
+        linear-gradient(155deg, rgba(28,25,23,0.88) 23px, transparent 23px);
+      background-size: 58px 58px;
+      background-position: 0px 2px, 4px 35px, 29px 31px, 34px 6px;
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cave-door-left { left: 0; border-right: 6px solid #0c0a09; box-shadow: inset -18px 0 36px rgba(0,0,0,0.92), inset 0 0 70px #000; }
+    .cave-door-right { right: 0; border-left: 6px solid #0c0a09; box-shadow: inset 18px 0 36px rgba(0,0,0,0.92), inset 0 0 70px #000; }
+    .door-arch-seam { position: absolute; top: 50%; width: 22px; height: 140px; transform: translateY(-50%); background: linear-gradient(180deg, #57534e, #1c1917, #57534e); border: 2px solid #0c0a09; }
+    .cave-door-left .door-arch-seam { right: 8px; border-radius: 6px 0 0 6px; }
+    .cave-door-right .door-arch-seam { left: 8px; border-radius: 0 6px 6px 0; }
+    .cave-door-overlay.open .cave-door-left { transform: translateX(-102%); }
+    .cave-door-overlay.open .cave-door-right { transform: translateX(102%); }
+
+    /* 3D Angled Gray Metallic Steel Command Deck */
+    #lobby.metallic-deck-3d {
+      background: linear-gradient(145deg, #52525b 0%, #27272a 30%, #18181b 74%, #09090b 100%) !important;
+      border: 2px solid #a1a1aa !important;
+      border-bottom: 12px solid #09090b !important;
+      border-radius: 18px !important;
+      transform: perspective(1100px) rotateX(6deg);
+      box-shadow:
+        0 30px 70px rgba(0, 0, 0, 0.94),
+        0 0 42px rgba(212, 212, 216, 0.16),
+        inset 0 2px 4px rgba(255, 255, 255, 0.35),
+        inset 0 -5px 14px rgba(0, 0, 0, 0.85) !important;
+      transition: transform 0.25s ease;
+    }
+    #lobby.metallic-deck-3d:hover { transform: perspective(1100px) rotateX(2.5deg); }
+    #lobby .glass-card {
+      background: linear-gradient(160deg, rgba(63, 63, 70, 0.72), rgba(15, 15, 20, 0.95)) !important;
+      border: 1px solid #71717a !important;
+      border-bottom: 5px solid #09090b !important;
+      box-shadow: inset 0 1px 2px rgba(255,255,255,0.22) !important;
+    }
+
+    /* 10 Suit Color Swatches */
+    .swatch-row-10 { display: grid; grid-template-columns: repeat(5, 24px); gap: 6px; justify-content: center; margin-top: 6px; }
+    .swatch, .mp-swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform 0.15s ease; padding: 0; }
+    .swatch:hover, .mp-swatch:hover { transform: scale(1.14); }
+    .swatch.active, .mp-swatch.active { border-color: #ffffff; transform: scale(1.18); box-shadow: 0 0 10px rgba(255,255,255,0.85); }
+
+    /* Among Us-Style Multiplayer Lobby */
+    .mp-lobby-topbar { display: flex; justify-content: space-between; align-items: center; background: rgba(9,9,11,0.78); border: 1px solid rgba(251,191,36,0.35); border-radius: 10px; padding: 9px 12px; margin-bottom: 10px; flex-wrap: wrap; gap: 8px; }
+    .mp-ready-pill { background: rgba(74,222,128,0.14); border: 1px solid #4ade80; color: #4ade80; font-size: 10px; font-weight: 800; padding: 4px 10px; border-radius: 50px; }
+    .mp-lobby-split { display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; text-align: left; }
+    .mp-box { background: rgba(9,9,11,0.65); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px; }
+    .mp-hdr { font-size: 10px; font-weight: 800; color: #fbbf24; letter-spacing: 0.08em; margin-bottom: 8px; }
+    .mp-roster-list { display: flex; flex-direction: column; gap: 6px; }
+    .mp-player-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: rgba(24,24,27,0.92); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 7px 9px; font-size: 11px; }
+    .mp-player-left { display: flex; align-items: center; gap: 7px; }
+    .mp-suit-dot { width: 13px; height: 13px; border-radius: 4px; border: 1px solid #fff; flex-shrink: 0; }
+    .mp-tick { color: #4ade80; font-weight: 800; font-size: 10px; }
+    .mp-wait { color: #fca5a5; font-weight: 700; font-size: 10px; }
+    .mp-kick-btn { background: #dc2626; color: #fff; border: none; border-radius: 4px; padding: 2px 6px; font-size: 9px; font-weight: 800; cursor: pointer; margin-left: 5px; }
+    .mp-ready-btn { width: 100%; font-size: 11px; padding: 9px; margin-top: 8px; }
+    .mp-ready-btn.not-ready { background: #27272a; color: #fca5a5; border: 1px solid #ef4444; }
+    .mp-ready-btn.is-ready { background: #16a34a; color: #ffffff; border: 1px solid #4ade80; box-shadow: 0 0 14px rgba(74,222,128,0.45); }
+    .mp-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; font-size: 10px; color: #d4d4d8; margin-top: 6px; }
+    .mp-mini-grid input[type="range"] { width: 100%; accent-color: #fbbf24; }
+    .mp-map-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .mp-map-btn { background: rgba(24,24,27,0.9); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; border-radius: 7px; padding: 6px; font-size: 10px; font-weight: 700; cursor: pointer; }
+    .mp-map-btn.active { border-color: #fbbf24; background: rgba(251,191,36,0.16); color: #fde68a; }
+    .mp-guest-summary { margin-top: 8px; background: rgba(251,191,36,0.08); border: 1px solid rgba(251,191,36,0.28); border-radius: 8px; padding: 8px; font-size: 10px; color: #fde68a; line-height: 1.5; }
+    .host-panel { position: absolute; top: 10px; right: 10px; z-index: 30; background: rgba(14,14,19,0.88); border: 1px solid #ef4444; border-radius: 8px; padding: 6px 10px; display: flex; align-items: center; gap: 8px; font-size: 10px; color: #fca5a5; }
+    .host-panel.hidden { display: none !important; }
+    .btn-danger-mini { background: #dc2626; color: #fff; border: none; border-radius: 5px; padding: 4px 8px; font-size: 10px; font-weight: 800; cursor: pointer; }
+    @media (max-width: 720px) { .mp-lobby-split { grid-template-columns: 1fr; } #lobby.metallic-deck-3d { transform: none; } }
+  </style>
 </head>
 <body>
   <canvas id="menuSceneCanvas"></canvas>
   <aside class="side-ad left-ad"><span>AD SLOT<br/>160 x 600</span></aside>
   <aside class="side-ad right-ad"><span>AD SLOT<br/>160 x 600</span></aside>
 
-  <!-- PHOTOSENSITIVITY & HORROR AUDIO DISCLAIMER -->
-  <div id="disclaimerModal" class="glass-modal">
+  <!-- 1. CREEPY MINIMALIST HOME SPLASH (SHOWN FIRST ON LOAD) -->
+  <div id="splashPlayWrap" class="splash-center">
+    <div class="splash-stack">
+      <div class="splash-main-title">CAVE DWELLER SURVIVAL</div>
+      <div class="bleed-tagline">Can you survive it?</div>
+      <button id="splashPlayBtn" class="splash-play-btn">▶ PLAY</button>
+      <p class="splash-micro-copy">Explore the depth of caves and craft and survive with your friends.</p>
+      <div class="dk5-hero-links">
+        <button type="button" class="dk5-hero-link" data-legal="about">ABOUT</button>
+        <span class="dk5-dot">•</span>
+        <button type="button" class="dk5-hero-link" data-legal="privacy">PRIVACY POLICY</button>
+        <span class="dk5-dot">•</span>
+        <button type="button" class="dk5-hero-link" data-legal="terms">TERMS OF SERVICE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. PHOTOSENSITIVITY & HORROR AUDIO DISCLAIMER (SHOWN AFTER CLICKING PLAY) -->
+  <div id="disclaimerModal" class="glass-modal hidden">
     <div class="badge">⚠️ CONTENT &amp; PHOTOSENSITIVITY WARNING</div>
     <h2>HORROR &amp; FLASHING LIGHTS</h2>
     <p class="desc" style="font-size:12px; line-height:1.6;">
@@ -23,24 +145,14 @@
     <button id="acceptDisclaimerBtn" class="btn amber">I UNDERSTAND — ENTER</button>
   </div>
 
-  <!-- CREEPY MINIMALIST HOME SPLASH -->
-  <div id="splashPlayWrap" class="splash-center hidden">
-    <div class="splash-stack">
-      <div class="splash-main-title">CAVE DWELLER SURVIVAL</div>
-      <div class="bleed-tagline">Can you survive it?</div>
-      <button id="splashPlayBtn" class="splash-play-btn">▶ PLAY</button>
-      <p class="splash-micro-copy">Explore the depth of caves and craft and survive with your friends.</p>
-    </div>
+  <!-- 3. HEAVY STONE-BRICK CAVERN DOORS TRANSITION -->
+  <div id="caveDoorOverlay" class="cave-door-overlay hidden">
+    <div class="cave-door cave-door-left"><div class="door-arch-seam"></div></div>
+    <div class="cave-door cave-door-right"><div class="door-arch-seam"></div></div>
   </div>
 
-  <!-- BATTERY SPLIT-DOOR TRANSITION -->
-  <div id="batteryDoorOverlay" class="battery-doors hidden">
-    <div class="door-half door-left"></div>
-    <div class="door-half door-right"><div class="bat-terminal">⚡</div></div>
-  </div>
-
-  <!-- DWELLER K5 MENU -->
-  <div id="lobby" class="glass-panel hidden">
+  <!-- 4. 3D ANGLED GRAY METALLIC DWELLER K5 MENU -->
+  <div id="lobby" class="glass-panel metallic-deck-3d hidden">
     <div class="top-nav-row">
       <button id="googleAuthBtn" class="glass-btn mini">🔐 GOOGLE SIGN IN (SAVE)</button>
       <div class="nav-actions">
@@ -77,22 +189,28 @@
     </div>
   </div>
 
-  <!-- SOLO / SAME-PC SETUP MODAL -->
+  <!-- SOLO / SAME-PC SETUP MODAL (10 SUIT COLORS) -->
   <div id="soloSetupModal" class="glass-modal hidden">
     <h2 id="setupModalTitle">⛏️ EXPEDITION SETUP</h2>
     <div class="setup-identity-row">
       <div class="field-box">
         <label>MINER NAME</label>
         <input id="playerNameInput" type="text" maxlength="10" value="MINER 1" />
+        <small id="nameLockHint" style="font-size:9px; color:#a1a1aa;">Guest mode: editable</small>
       </div>
       <div class="field-box">
-        <label>SUIT COLOR</label>
-        <div id="colorSwatchRow" class="swatch-row">
+        <label>SUIT COLOR (10 SUITS)</label>
+        <div id="colorSwatchRow" class="swatch-row-10">
           <button type="button" class="swatch active" data-color="#ea580c" style="background:#ea580c"></button>
+          <button type="button" class="swatch" data-color="#facc15" style="background:#facc15"></button>
           <button type="button" class="swatch" data-color="#0284c7" style="background:#0284c7"></button>
           <button type="button" class="swatch" data-color="#dc2626" style="background:#dc2626"></button>
           <button type="button" class="swatch" data-color="#16a34a" style="background:#16a34a"></button>
           <button type="button" class="swatch" data-color="#9333ea" style="background:#9333ea"></button>
+          <button type="button" class="swatch" data-color="#ec4899" style="background:#ec4899"></button>
+          <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6"></button>
+          <button type="button" class="swatch" data-color="#84cc16" style="background:#84cc16"></button>
+          <button type="button" class="swatch" data-color="#f4f4f5" style="background:#f4f4f5"></button>
         </div>
       </div>
       <div id="p2NameBox" class="field-box hidden">
@@ -101,7 +219,6 @@
       </div>
     </div>
 
-        <!-- Visual Map Style Selector (Map 1: Cave vs Map 2: Distorted Grocery Store) -->
     <div class="map-picker-row">
       <button type="button" class="map-card active" data-map="CAVE">
         <div class="map-thumb cave-thumb">⛏️</div>
@@ -112,8 +229,9 @@
         <div class="map-meta"><strong>MAP 2: DISTORTED STORE</strong><span>Hard aisles, Supply Boxes &amp; Safe Vents</span></div>
       </button>
     </div>
+
     <div class="config-grid">
-      <div class="cfg-row"><label>⚡ CIRCUIT NODES: <strong id="cfgNodesVal">2</strong></label><input id="cfgNodesSlider" type="range" min="1" max="5" value="2" /></div>
+      <div class="cfg-row"><label>⚡ CIRCUIT NODES: <strong id="cfgNodesVal">2</strong></label><input id="cfgNodesSlider" type="range" min="1" max="8" value="2" /></div>
       <div class="cfg-row"><label>💎 ORE QUANTITY: <strong id="cfgOreQtyVal">26</strong></label><input id="cfgOreQtySlider" type="range" min="12" max="55" step="4" value="26" /></div>
       <div class="cfg-row"><label>🎨 ORE POOL</label>
         <select id="cfgOreTypesSelect" class="dark-select">
@@ -121,7 +239,7 @@
           <option value="NO_BLUE">3 ORES (Y, R, G)</option>
         </select>
       </div>
-      <div class="cfg-row"><label>👁️ DWELLER K5 COUNT: <strong id="cfgDwellerVal">1</strong></label><input id="cfgDwellerSlider" type="range" min="1" max="4" value="1" /></div>
+      <div class="cfg-row"><label>👁️ DWELLER K5 COUNT: <strong id="cfgDwellerVal">1</strong></label><input id="cfgDwellerSlider" type="range" min="1" max="8" value="1" /></div>
       <div class="cfg-row"><label>💀 DWELLER DIFFICULTY</label>
         <select id="cfgDwellerDiffSelect" class="dark-select">
           <option value="SLOW">SLOW (1% SLOWER BREAK)</option>
@@ -137,42 +255,100 @@
     </div>
   </div>
 
-  <!-- PEERJS MULTIPLAYER MODAL -->
-  <div id="onlineModal" class="glass-modal hidden">
-    <h2>🌐 CO-OP MULTIPLAYER ROOM</h2>
-        <!-- Visual Map Style Selector (Map 1: Cave vs Map 2: Distorted Grocery Store) -->
-    <div class="map-picker-row">
-      <button type="button" class="map-card active" data-map="CAVE">
-        <div class="map-thumb cave-thumb">⛏️</div>
-        <div class="map-meta"><strong>MAP 1: ABYSSAL CAVE</strong><span>Break stone veins &amp; mine ores</span></div>
-      </button>
-      <button type="button" class="map-card" data-map="GROCERY">
-        <div class="map-thumb grocery-thumb">🛒</div>
-        <div class="map-meta"><strong>MAP 2: DISTORTED STORE</strong><span>Hard aisles, Supply Boxes &amp; Safe Vents</span></div>
-      </button>
-    </div>
-    <div class="online-split">
+  <!-- AMONG US-STYLE ONLINE MULTIPLAYER LOBBY MODAL -->
+  <div id="onlineModal" class="glass-modal hidden" style="max-width:760px;">
+    <h2>🌐 CO-OP MULTIPLAYER LOBBY</h2>
+
+    <!-- Entry Screen (Host or Join) -->
+    <div id="mpEntryView" class="online-split">
       <div class="glass-card">
         <h3>HOST ROOM</h3>
         <button id="createRoomBtn" class="btn amber">CREATE ROOM CODE</button>
-        <div id="hostRoomBox" class="room-box hidden" style="flex-direction:column; gap:8px;">
-          <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
-            <span>CODE: <strong id="roomCodeText">-----</strong> (<span id="squadCountText">1/5</span>)</span>
-            <button id="copyCodeBtn" class="glass-btn mini">COPY LINK</button>
-          </div>
-          <div id="squadRosterList" style="font-size:10px; color:#a1a1aa; width:100%; text-align:left;"></div>
-          <button id="startOnlineRoomBtn" class="btn green" style="width:100%; background:#4ade80; color:#050507;">▶ START EXPEDITION (1–5 PLAYERS)</button>
-        </div>
-        <p id="hostStatusText" class="status">Generate a 5-digit code to invite your friend.</p>
+        <p id="hostStatusText" class="status">Generate a 5-digit code to invite up to 5 players.</p>
       </div>
       <div class="glass-card">
         <h3>JOIN ROOM</h3>
         <input id="joinCodeInput" type="text" maxlength="6" placeholder="PASTE CODE" />
-        <button id="joinRoomBtn" class="btn stone">JOIN</button>
+        <button id="joinRoomBtn" class="btn stone">JOIN LOBBY</button>
         <p id="joinStatusText" class="status"></p>
       </div>
     </div>
-    <button id="closeOnlineModalBtn" class="glass-btn mini">CLOSE</button>
+
+    <!-- Active Among Us-Style Lobby View -->
+    <div id="mpActiveLobbyView" class="hidden">
+      <div class="mp-lobby-topbar">
+        <div>
+          <span style="font-size:10px; color:#a1a1aa;">CODE:</span>
+          <strong id="roomCodeText" style="color:#fbbf24; font-size:15px; letter-spacing:0.14em;">-----</strong>
+          <button type="button" id="copyCodeBtn" class="glass-btn mini" style="margin-left:6px;">COPY LINK</button>
+        </div>
+        <div id="mpReadySummaryBadge" class="mp-ready-pill">READY: 0/1</div>
+      </div>
+
+      <div class="mp-lobby-split">
+        <!-- Left: Active Players Roster with Tick/Cross Ready & Host Kick -->
+        <div class="mp-box">
+          <div class="mp-hdr">👥 LOBBY ACTIVE PLAYERS (<span id="squadCountText">1/5</span>)</div>
+          <div id="squadRosterList" class="mp-roster-list"></div>
+        </div>
+
+        <!-- Right: Miner Name, 10 Suit Colors, Ready Toggle & Host Match Rules -->
+        <div class="mp-box">
+          <div class="mp-hdr">🧑‍🚀 YOUR MINER LOADOUT</div>
+          <div class="field-box" style="margin-bottom:8px;">
+            <label>MINER NAME <span id="mpNameLockTag" style="color:#fbbf24;"></span></label>
+            <input id="mpMyNameInput" type="text" maxlength="10" value="MINER 1" />
+          </div>
+          <div class="field-box">
+            <label>SUIT COLOR (10 SUITS)</label>
+            <div id="mpColorSwatches" class="swatch-row-10">
+              <button type="button" class="mp-swatch active" data-color="#ea580c" style="background:#ea580c"></button>
+              <button type="button" class="mp-swatch" data-color="#facc15" style="background:#facc15"></button>
+              <button type="button" class="mp-swatch" data-color="#0284c7" style="background:#0284c7"></button>
+              <button type="button" class="mp-swatch" data-color="#dc2626" style="background:#dc2626"></button>
+              <button type="button" class="mp-swatch" data-color="#16a34a" style="background:#16a34a"></button>
+              <button type="button" class="mp-swatch" data-color="#9333ea" style="background:#9333ea"></button>
+              <button type="button" class="mp-swatch" data-color="#ec4899" style="background:#ec4899"></button>
+              <button type="button" class="mp-swatch" data-color="#3b82f6" style="background:#3b82f6"></button>
+              <button type="button" class="mp-swatch" data-color="#84cc16" style="background:#84cc16"></button>
+              <button type="button" class="mp-swatch" data-color="#f4f4f5" style="background:#f4f4f5"></button>
+            </div>
+          </div>
+
+          <button type="button" id="mpToggleReadyBtn" class="btn mp-ready-btn not-ready">✕ NOT READY — CLICK TO READY</button>
+
+          <!-- Host-Only Map & Node/Dweller Controls -->
+          <div id="mpHostSettingsPanel" class="hidden" style="margin-top:10px;">
+            <div class="mp-hdr">👑 HOST MATCH SETTINGS</div>
+            <div class="mp-map-row">
+              <button type="button" class="mp-map-btn active" data-map="CAVE">⛏️ ABYSSAL CAVE</button>
+              <button type="button" class="mp-map-btn" data-map="GROCERY">🛒 DISTORTED STORE</button>
+            </div>
+            <div class="mp-mini-grid">
+              <div><label>NODES (MIN <span id="mpMinNodesHint">2</span>): <strong id="mpNodesVal">2</strong></label><input id="mpNodesSlider" type="range" min="1" max="8" value="2" /></div>
+              <div><label>DWELLERS (MIN <span id="mpMinDwellHint">1</span>): <strong id="mpDwellVal">1</strong></label><input id="mpDwellSlider" type="range" min="1" max="8" value="1" /></div>
+              <div><label>ORE QTY: <strong id="mpOreQtyVal">28</strong></label><input id="mpOreQtySlider" type="range" min="12" max="55" step="4" value="28" /></div>
+              <div><label>DIFFICULTY</label>
+                <select id="mpDiffSelect" class="dark-select">
+                  <option value="SLOW">SLOW</option>
+                  <option value="NORMAL" selected>NORMAL</option>
+                  <option value="HARDCORE">HARDCORE</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="mpGuestSettingsSummary" class="mp-guest-summary hidden"></div>
+        </div>
+      </div>
+
+      <div class="modal-btn-row" style="margin-top:12px;">
+        <button type="button" id="startOnlineRoomBtn" class="btn amber hidden" disabled>⏳ WAITING FOR ALL READY</button>
+        <button type="button" id="leaveMpLobbyBtn" class="btn" style="background:#dc2626; color:#ffffff;">🚪 LEAVE LOBBY</button>
+      </div>
+    </div>
+
+    <button id="closeOnlineModalBtn" class="glass-btn mini" style="margin-top:8px;">CLOSE</button>
   </div>
 
   <!-- ILLUSTRATED FLIPBOOK GUIDE -->
@@ -230,6 +406,19 @@
       <canvas id="cutsceneCanvas" width="900" height="540" class="jumpscare-layer hidden"></canvas>
       <canvas id="jumpscareCanvas" width="900" height="540" class="jumpscare-layer hidden"></canvas>
 
+      <!-- Host Mid-Game Control Panel -->
+      <div id="hostControlPanel" class="host-panel hidden">
+        <span>👑 HOST</span>
+        <button type="button" id="hostCancelMatchBtn" class="btn-danger-mini">CANCEL MATCH</button>
+      </div>
+
+      <!-- 10-Second Host Match Canceled Countdown Overlay -->
+      <div id="hostCancelOverlay" class="glass-modal hidden" style="z-index:65; border-color:#ef4444;">
+        <div class="badge">MATCH TERMINATED</div>
+        <h3 style="color:#ef4444; margin:8px 0;">The Host has cancelled the match and you are being redirected to the lobby</h3>
+        <p class="desc" style="font-size:13px;">Redirecting in <strong id="hostCancelSecText" style="color:#fbbf24; font-size:18px;">10</strong> seconds...</p>
+      </div>
+
       <!-- 3x3 CRAFTING TABLE [R] -->
       <div id="craftingModal" class="craft-overlay hidden">
         <h3>⚒️ 3×3 CIRCUIT CRAFTING [R]</h3>
@@ -266,7 +455,6 @@
         <div class="kd-timer"><strong id="kdTimerText">20.0</strong>s REMAINING</div>
       </div>
 
-      <!-- Mobile / Touch Devices Only (Hidden on PC Desktop via CSS media query) -->
       <div id="mobileControls" class="mobile-hud">
         <div id="touchJoystickZone" class="joy-zone"><div id="touchJoyKnob" class="joy-knob"></div></div>
         <div class="mobile-btns">
@@ -311,6 +499,84 @@
       <p>Resuming in <strong id="adCountdownText">3</strong>s</p>
     </div>
   </div>
+
+  <!-- NINTENDO SWITCH-STYLE LEGAL & INFO MODAL -->
+  <div id="dk5SwitchOverlay" class="dk5-switch-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="dk5-switch-console">
+      <div class="dk5-joycon dk5-joycon-left"></div>
+      <div class="dk5-switch-screen">
+        <div class="dk5-switch-header">
+          <div class="dk5-switch-tabs">
+            <button type="button" class="dk5-tab active" data-legal="about">🕯️ ABOUT</button>
+            <button type="button" class="dk5-tab" data-legal="privacy">🔒 PRIVACY POLICY</button>
+            <button type="button" class="dk5-tab" data-legal="terms">📜 TERMS OF SERVICE</button>
+          </div>
+          <button type="button" id="dk5SwitchCloseBtn" class="dk5-switch-close">✕</button>
+        </div>
+        <div class="dk5-switch-body">
+          <div id="dk5Tab-about" class="dk5-tab-pane">
+            <h3>🕯️ DWELLER K5 — SURVIVAL HORROR ESCAPE</h3>
+            <p><strong>Dweller K5</strong> is a browser-based 2D survival horror and co-op escape game. Descend solo or team up with up to 5 players in real-time PeerJS rooms across the Abyssal Cave and Distorted Grocery Store.</p>
+            <ul>
+              <li><strong>Conserve Your Torch:</strong> Your lantern drains continuously in the dark. Stay near safe light zones, drop flares <code>[F]</code>, or hide inside air vents to evade Dweller K5.</li>
+              <li><strong>Craft Unique Node Batteries:</strong> Mine colored ores and open supply boxes to craft each power node's specific 3×3 battery recipe <code>[R]</code>, wire all nodes <code>[E]</code>, and escape on the minecart before time runs out.</li>
+            </ul>
+          </div>
+          <div id="dk5Tab-privacy" class="dk5-tab-pane hidden">
+            <h3>🔒 PRIVACY POLICY</h3>
+            <p><strong>Effective Date:</strong> December 2026 • <strong>Service:</strong> https://dweller-k5-escape-game.vercel.app</p>
+            <ul>
+              <li><strong>Google Sign-In &amp; Cloud Save Data:</strong> If you optionally sign in with Google via Supabase Authentication, we store your display name, Google email address, in-game coins, unlocked upgrades, medikits, last-active timestamp, and total gameplay duration solely to sync your game progress across sessions.</li>
+              <li><strong>Game Updates &amp; Re-Engagement Emails:</strong> By signing in with Google, you agree that we may use your registered email address to send important game update announcements, new feature alerts, and inactivity reminder emails if you have not played for an extended period. You may opt out or request removal at any time.</li>
+              <li><strong>Multiplayer Connections:</strong> Online co-op rooms use WebRTC (PeerJS) to relay real-time player coordinates and room state during active matches.</li>
+              <li><strong>Cookies &amp; Advertising:</strong> We may use standard browser storage and third-party advertising partners (such as Google AdSense) that use cookies to serve relevant ads and measure site traffic.</li>
+              <li><strong>Data Deletion &amp; Contact:</strong> Request deletion of your saved profile or unsubscribe from update emails anytime at <strong>akshitchibber11@gmail.com</strong>.</li>
+            </ul>
+          </div>
+          <div id="dk5Tab-terms" class="dk5-tab-pane hidden">
+            <h3>📜 TERMS OF SERVICE</h3>
+            <p><strong>Effective Date:</strong> December 2026</p>
+            <ul>
+              <li><strong>Continuous Game Updates &amp; Feature Changes:</strong> Dweller K5 is actively evolving and may feature regular new updates, maps, monsters, mechanics, and balance changes. Game content, stats, and features may be added, updated, or modified at any time.</li>
+              <li><strong>Free-to-Play &amp; Future In-Game Purchases:</strong> Dweller K5 is currently free to play. In future updates, we may introduce optional real-money purchases (including buying in-game currency, cosmetics, or items using Indian Rupees / INR through authorized payment providers). All virtual currency and items are licensed strictly for in-game entertainment and hold no real-world cash value.</li>
+              <li><strong>Gameplay &amp; Epilepsy Warning:</strong> Dweller K5 contains flashing lights, sudden dark-to-bright transitions, and horror jumpscares. Play at your own discretion.</li>
+              <li><strong>Fair Use &amp; Availability:</strong> You agree not to exploit, reverse-engineer, or disrupt the service. The game is provided "as is" without warranties of uninterrupted availability.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="dk5-joycon dk5-joycon-right"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const overlay = document.getElementById('dk5SwitchOverlay');
+      const closeBtn = document.getElementById('dk5SwitchCloseBtn');
+      const panes = { about: document.getElementById('dk5Tab-about'), privacy: document.getElementById('dk5Tab-privacy'), terms: document.getElementById('dk5Tab-terms') };
+      function openSwitchModal(tabKey) {
+        if (!overlay) return;
+        const key = panes[tabKey] ? tabKey : 'privacy';
+        Object.entries(panes).forEach(([k, el]) => el && el.classList.toggle('hidden', k !== key));
+        document.querySelectorAll('.dk5-tab').forEach((btn) => btn.classList.toggle('active', btn.getAttribute('data-legal') === key));
+        overlay.classList.remove('hidden');
+      }
+      function closeSwitchModal() { if (overlay) overlay.classList.add('hidden'); }
+      document.querySelectorAll('.dk5-hero-link, .dk5-tab').forEach((btn) => btn.addEventListener('click', () => openSwitchModal(btn.getAttribute('data-legal'))));
+      if (closeBtn) closeBtn.addEventListener('click', closeSwitchModal);
+      if (overlay) overlay.addEventListener('click', (e) => { if (e.target === overlay) closeSwitchModal(); });
+      const playBtn = document.getElementById('splashPlayBtn');
+      if (playBtn) playBtn.addEventListener('click', closeSwitchModal);
+      function syncFromHash() {
+        const h = window.location.hash;
+        if (h === '#privacy-policy') openSwitchModal('privacy');
+        else if (h === '#terms-of-service') openSwitchModal('terms');
+        else if (h === '#about-game') openSwitchModal('about');
+      }
+      window.addEventListener('hashchange', syncFromHash);
+      syncFromHash();
+    })();
+  </script>
 
   <script type="module" src="/src/main.js"></script>
 </body>

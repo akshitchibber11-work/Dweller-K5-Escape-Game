@@ -18,41 +18,58 @@ saveProfile();
 startMenuScene();
 initFlipbook();
 
-document.getElementById('acceptDisclaimerBtn').onclick = () => {
-  document.getElementById('disclaimerModal').classList.add('hidden');
-  document.getElementById('splashPlayWrap').classList.remove('hidden');
-};
+let isGoogleSignedIn = false;
 
-checkExistingSession(async (user) => {
-  const cloudData = await loadCloudProfile(user.id);
-  if (cloudData) setProfileData(cloudData);
-  document.getElementById('googleAuthBtn').textContent = `✅ ${user.email.split('@')[0].toUpperCase()}`;
-  const hint = document.getElementById('saveStatusHint');
-  hint.textContent = 'GOOGLE CLOUD SAVE ACTIVE';
-  hint.className = 'save-ok';
-});
-
-document.getElementById('googleAuthBtn').onclick = () => {
-  signInWithGoogle(async (user) => {
-    const cloudData = await loadCloudProfile(user.id);
-    if (cloudData) setProfileData(cloudData);
-    document.getElementById('googleAuthBtn').textContent = `✅ ${user.email.split('@')[0].toUpperCase()}`;
-    const hint = document.getElementById('saveStatusHint');
-    hint.textContent = 'GOOGLE CLOUD SAVE ACTIVE';
-    hint.className = 'save-ok';
-  });
-};
-
+// 1. Hero PLAY Button -> Opens Disclaimer
 document.getElementById('splashPlayBtn').onclick = () => {
-  playSound(320, 'triangle', 0.25, 0.08, 640);
+  playSound(240, 'triangle', 0.22, 0.08, 480);
   document.getElementById('splashPlayWrap').classList.add('hidden');
-  const doors = document.getElementById('batteryDoorOverlay');
+  document.getElementById('disclaimerModal').classList.remove('hidden');
+};
+
+// 2. Disclaimer "I UNDERSTAND" -> Heavy Stone-Brick Cave Doors Open -> 3D Metallic Lobby
+document.getElementById('acceptDisclaimerBtn').onclick = () => {
+  playSound(95, 'sawtooth', 0.55, 0.11, 42);
+  document.getElementById('disclaimerModal').classList.add('hidden');
+  const doors = document.getElementById('caveDoorOverlay');
   doors.classList.remove('hidden');
   document.getElementById('lobby').classList.remove('hidden');
   requestAnimationFrame(() => requestAnimationFrame(() => {
     doors.classList.add('open');
-    setTimeout(() => doors.classList.add('hidden'), 700);
+    setTimeout(() => doors.classList.add('hidden'), 1000);
   }));
+};
+
+function applyGoogleAccount(user) {
+  isGoogleSignedIn = true;
+  const gName = (user.user_metadata?.full_name || user.email.split('@')[0] || 'MINER').toUpperCase().slice(0, 10);
+  profile.playerName = gName;
+
+  const p1Input = document.getElementById('playerNameInput');
+  const mpInput = document.getElementById('mpMyNameInput');
+  p1Input.value = gName; p1Input.readOnly = true;
+  mpInput.value = gName; mpInput.readOnly = true;
+
+  document.getElementById('nameLockHint').textContent = 'Google account (name locked)';
+  document.getElementById('mpNameLockTag').textContent = '(GOOGLE LOCKED)';
+  document.getElementById('googleAuthBtn').textContent = `✅ ${gName}`;
+  const hint = document.getElementById('saveStatusHint');
+  hint.textContent = 'GOOGLE CLOUD SAVE ACTIVE';
+  hint.className = 'save-ok';
+}
+
+checkExistingSession(async (user) => {
+  applyGoogleAccount(user);
+  const cloudData = await loadCloudProfile(user.id);
+  if (cloudData) setProfileData(cloudData);
+});
+
+document.getElementById('googleAuthBtn').onclick = () => {
+  signInWithGoogle(async (user) => {
+    applyGoogleAccount(user);
+    const cloudData = await loadCloudProfile(user.id);
+    if (cloudData) setProfileData(cloudData);
+  });
 };
 
 const shopModal = document.getElementById('shopModal');
@@ -117,7 +134,11 @@ let settings = { mapType: 'CAVE', nodeCount: 2, oreQty: 26, oreTypes: 'ALL', dwe
 let map = [], mapType = 'CAVE', litZones = [], nodeTowers = [], caveEntrance = null, minecart = null;
 let inventory = { fuel: 3, yellow: 0, red: 0, green: 0, blue: 0, batteries: 0, nodeBatteries: {} };
 let flares = [], particles = [], bloodDrops = [], miners = [], dwellers = [];
+
+// Among Us-Style Lobby State
 const lobbyRoster = new Map();
+let myReadyState = false;
+let mpSelectedMap = 'CAVE';
 let netSyncAccum = 0;
 let eventBannerText = '', eventBannerClass = 'status-blue', eventBannerTimer = 0;
 const keys = {};
@@ -164,56 +185,175 @@ document.getElementById('launchExpeditionBtn').onclick = () => {
 // Auto-fill Room Code from Invite URL
 const autoRoom = new URLSearchParams(window.location.search).get('room');
 if (autoRoom) {
+  document.getElementById('splashPlayWrap').classList.add('hidden');
   document.getElementById('disclaimerModal').classList.add('hidden');
   document.getElementById('lobby').classList.remove('hidden');
   onlineModal.classList.remove('hidden');
   document.getElementById('joinCodeInput').value = autoRoom.toUpperCase();
-  document.getElementById('joinStatusText').textContent = `Invite room ${autoRoom.toUpperCase()} ready! Click JOIN.`;
+  document.getElementById('joinStatusText').textContent = `Invite room ${autoRoom.toUpperCase()} ready! Click JOIN LOBBY.`;
 }
 
-function updateLobbyRosterUI() {
-  const countEl = document.getElementById('squadCountText');
+function getMinRulesForLobbyCount(count) {
+  const p = Math.max(1, Math.min(5, count));
+  return { minNodes: p === 1 ? 2 : p + 1, minDwellers: p };
+}
+
+function enforceHostLobbySliderMinimums() {
+  const count = Math.max(1, lobbyRoster.size);
+  const mins = getMinRulesForLobbyCount(count);
+  const nSlider = document.getElementById('mpNodesSlider');
+  const dSlider = document.getElementById('mpDwellSlider');
+  document.getElementById('mpMinNodesHint').textContent = mins.minNodes;
+  document.getElementById('mpMinDwellHint').textContent = mins.minDwellers;
+
+  nSlider.min = mins.minNodes;
+  if (parseInt(nSlider.value, 10) < mins.minNodes) nSlider.value = mins.minNodes;
+  document.getElementById('mpNodesVal').textContent = nSlider.value;
+
+  dSlider.min = mins.minDwellers;
+  if (parseInt(dSlider.value, 10) < mins.minDwellers) dSlider.value = mins.minDwellers;
+  document.getElementById('mpDwellVal').textContent = dSlider.value;
+}
+
+function getCurrentMpHostSettings() {
+  const count = Math.max(1, lobbyRoster.size);
+  const mins = getMinRulesForLobbyCount(count);
+  return {
+    mapType: mpSelectedMap,
+    nodeCount: Math.max(mins.minNodes, parseInt(document.getElementById('mpNodesSlider').value, 10)),
+    oreQty: parseInt(document.getElementById('mpOreQtySlider').value, 10),
+    oreTypes: 'ALL',
+    dwellers: Math.max(mins.minDwellers, parseInt(document.getElementById('mpDwellSlider').value, 10)),
+    dwellerDiff: document.getElementById('mpDiffSelect').value
+  };
+}
+
+function renderAmongUsLobby() {
+  const players = Array.from(lobbyRoster.values());
+  const readyCount = players.filter((p) => p.ready).length;
+  const allReady = players.length > 0 && readyCount === players.length;
+
+  document.getElementById('squadCountText').textContent = `${players.length}/5`;
+  document.getElementById('mpReadySummaryBadge').textContent = `READY: ${readyCount}/${players.length}`;
+
   const listEl = document.getElementById('squadRosterList');
-  if (countEl) countEl.textContent = `${lobbyRoster.size}/5`;
-  if (listEl) {
-    listEl.innerHTML = Array.from(lobbyRoster.values())
-      .map((p, idx) => `<div>#${idx + 1} ${p.name}</div>`)
-      .join('');
+  listEl.innerHTML = players.map((p) => {
+    const hostTag = p.isHost ? '<span style="color:#fbbf24; font-weight:800;">[HOST]</span> ' : '';
+    const statusHtml = p.ready ? '<span class="mp-tick">✓ READY</span>' : '<span class="mp-wait">✕ NOT READY</span>';
+    const kickBtn = (isHost && !p.isHost) ? `<button type="button" class="mp-kick-btn" data-kick-id="${p.id}">KICK</button>` : '';
+    return `<div class="mp-player-row"><div class="mp-player-left"><span class="mp-suit-dot" style="background:${p.color};"></span><span>${hostTag}<strong>${p.name}</strong></span></div><div>${statusHtml}${kickBtn}</div></div>`;
+  }).join('');
+
+  listEl.querySelectorAll('.mp-kick-btn').forEach((btn) => {
+    btn.onclick = () => {
+      const targetId = btn.getAttribute('data-kick-id');
+      lobbyRoster.delete(targetId);
+      sendNet({ type: 'KICK_PLAYER', targetId });
+      broadcastLobbyState();
+    };
+  });
+
+  if (isHost) {
+    enforceHostLobbySliderMinimums();
+    const startBtn = document.getElementById('startOnlineRoomBtn');
+    startBtn.classList.remove('hidden');
+    startBtn.disabled = !allReady;
+    startBtn.textContent = allReady ? `▶ START MATCH (${players.length} PLAYER${players.length > 1 ? 'S' : ''})` : `⏳ WAITING FOR ALL READY (${readyCount}/${players.length})`;
   }
 }
+
+function broadcastLobbyState() {
+  if (!isHost) return;
+  const rosterArr = Array.from(lobbyRoster.values());
+  const hostCfg = getCurrentMpHostSettings();
+  renderAmongUsLobby();
+  sendNet({ type: 'LOBBY_STATE', roster: rosterArr, hostSettings: hostCfg });
+}
+
+function showActiveMpLobbyUI() {
+  document.getElementById('mpEntryView').classList.add('hidden');
+  document.getElementById('mpActiveLobbyView').classList.remove('hidden');
+  document.getElementById('roomCodeText').textContent = roomCode;
+  document.getElementById('mpHostSettingsPanel').classList.toggle('hidden', !isHost);
+  document.getElementById('mpGuestSettingsSummary').classList.toggle('hidden', isHost);
+  document.getElementById('startOnlineRoomBtn').classList.toggle('hidden', !isHost);
+
+  const mpInput = document.getElementById('mpMyNameInput');
+  if (isGoogleSignedIn) { mpInput.value = profile.playerName; mpInput.readOnly = true; }
+  else { mpInput.value = document.getElementById('playerNameInput').value.trim().toUpperCase() || 'MINER'; mpInput.readOnly = false; }
+}
+
+function sendMyLoadoutUpdate() {
+  const rawName = isGoogleSignedIn ? profile.playerName : (document.getElementById('mpMyNameInput').value.trim().toUpperCase() || 'MINER');
+  if (isHost) {
+    const meEntry = lobbyRoster.get(myPeerId);
+    if (meEntry) { meEntry.name = rawName; meEntry.color = selectedSuitColor; meEntry.ready = myReadyState; broadcastLobbyState(); }
+  } else {
+    sendNet({ type: 'UPDATE_PLAYER', id: myPeerId, name: rawName, color: selectedSuitColor, ready: myReadyState });
+  }
+}
+
+document.getElementById('mpMyNameInput').oninput = () => sendMyLoadoutUpdate();
+document.querySelectorAll('.mp-swatch').forEach((sw) => {
+  sw.onclick = () => {
+    selectedSuitColor = sw.getAttribute('data-color');
+    document.querySelectorAll('.mp-swatch').forEach((b) => b.classList.toggle('active', b === sw));
+    sendMyLoadoutUpdate();
+  };
+});
+
+document.getElementById('mpToggleReadyBtn').onclick = () => {
+  myReadyState = !myReadyState;
+  const btn = document.getElementById('mpToggleReadyBtn');
+  btn.classList.toggle('is-ready', myReadyState);
+  btn.classList.toggle('not-ready', !myReadyState);
+  btn.textContent = myReadyState ? '✓ READY — CLICK TO UNREADY' : '✕ NOT READY — CLICK TO READY';
+  playSound(myReadyState ? 620 : 280, 'triangle', 0.14, 0.06, myReadyState ? 880 : 180);
+  sendMyLoadoutUpdate();
+};
+
+document.querySelectorAll('.mp-map-btn').forEach((btn) => {
+  btn.onclick = () => {
+    if (!isHost) return;
+    mpSelectedMap = btn.getAttribute('data-map');
+    document.querySelectorAll('.mp-map-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-map') === mpSelectedMap));
+    broadcastLobbyState();
+  };
+});
+['mpNodesSlider', 'mpDwellSlider', 'mpOreQtySlider', 'mpDiffSelect'].forEach((id) => {
+  document.getElementById(id).oninput = () => {
+    document.getElementById('mpNodesVal').textContent = document.getElementById('mpNodesSlider').value;
+    document.getElementById('mpDwellVal').textContent = document.getElementById('mpDwellSlider').value;
+    document.getElementById('mpOreQtyVal').textContent = document.getElementById('mpOreQtySlider').value;
+    broadcastLobbyState();
+  };
+});
 
 document.getElementById('openOnlineModalBtn').onclick = () => onlineModal.classList.remove('hidden');
 document.getElementById('closeOnlineModalBtn').onclick = () => onlineModal.classList.add('hidden');
 
 document.getElementById('createRoomBtn').onclick = () => {
   roomCode = makeRoomCode();
-  settings.mapType = selectedMapType;
   document.getElementById('hostStatusText').textContent = 'Connecting to PeerJS signaling...';
 
   hostOnlineRoom(
     roomCode,
     (code, hostId) => {
-      mode = 'ONLINE_COOP'; isHost = true; myPeerId = hostId;
-      const p1Name = (document.getElementById('playerNameInput').value.trim() || 'HOST').toUpperCase();
+      mode = 'ONLINE_COOP'; isHost = true; myPeerId = hostId; myReadyState = false;
+      const p1Name = isGoogleSignedIn ? profile.playerName : (document.getElementById('playerNameInput').value.trim().toUpperCase() || 'HOST');
       lobbyRoster.clear();
-      lobbyRoster.set(hostId, { id: hostId, name: p1Name, color: selectedSuitColor });
-      updateLobbyRosterUI();
-
-      document.getElementById('roomCodeText').textContent = code;
-      document.getElementById('hostRoomBox').classList.remove('hidden');
-      document.getElementById('hostStatusText').textContent = 'Room live! Play solo now or wait for up to 5 players.';
+      lobbyRoster.set(hostId, { id: hostId, name: p1Name, color: selectedSuitColor, isHost: true, ready: false });
+      showActiveMpLobbyUI();
+      broadcastLobbyState();
     },
     (guestPeerId) => {
       const slot = lobbyRoster.size + 1;
-      const colors = ['#ea580c', '#9333ea', '#0284c7', '#16a34a', '#dc2626'];
-      lobbyRoster.set(guestPeerId, { id: guestPeerId, name: `MINER ${slot}`, color: colors[(slot - 1) % colors.length] });
-      updateLobbyRosterUI();
-      sendNet({ type: 'ROSTER_SYNC', roster: Array.from(lobbyRoster.values()) });
+      lobbyRoster.set(guestPeerId, { id: guestPeerId, name: `MINER ${slot}`, color: '#0284c7', isHost: false, ready: false });
+      broadcastLobbyState();
     },
     (guestPeerId) => {
       lobbyRoster.delete(guestPeerId);
-      updateLobbyRosterUI();
-      sendNet({ type: 'ROSTER_SYNC', roster: Array.from(lobbyRoster.values()) });
+      broadcastLobbyState();
     },
     handleNetMessage,
     (err) => {
@@ -222,21 +362,11 @@ document.getElementById('createRoomBtn').onclick = () => {
   );
 };
 
-// Host can launch the room anytime (1 player solo up to 5 players max!)
 document.getElementById('startOnlineRoomBtn').onclick = () => {
+  if (!isHost) return;
   onlineModal.classList.add('hidden');
   const playerCount = Math.max(1, lobbyRoster.size);
-  const scaled = getScaledRulesForPlayers(playerCount, 1);
-
-  settings = {
-    mapType: selectedMapType,
-    nodeCount: scaled.minNodes,
-    oreQty: 22 + playerCount * 8,
-    oreTypes: 'ALL',
-    dwellers: scaled.minDwellers,
-    dwellerDiff: sDwellDiff.value
-  };
-
+  settings = getCurrentMpHostSettings();
   const seed = Math.floor(Math.random() * 999999) + 1;
   stage = 1; totalScore = 0; usedAdSelfRevive = false;
   const rosterArr = Array.from(lobbyRoster.values());
@@ -247,6 +377,7 @@ document.getElementById('startOnlineRoomBtn').onclick = () => {
 document.getElementById('copyCodeBtn').onclick = () => {
   navigator.clipboard.writeText(getInviteUrl(roomCode));
   document.getElementById('copyCodeBtn').textContent = 'LINK COPIED!';
+  setTimeout(() => (document.getElementById('copyCodeBtn').textContent = 'COPY LINK'), 2000);
 };
 
 document.getElementById('joinRoomBtn').onclick = () => {
@@ -257,15 +388,10 @@ document.getElementById('joinRoomBtn').onclick = () => {
   joinOnlineRoom(
     code,
     (assignedId, isLoopback) => {
-      if (isLoopback) {
-        // Joined own hosted room in the same tab: keep Host privileges & add second miner to squad!
-        document.getElementById('joinStatusText').textContent = 'Connected to your own Host room (2/5)! Click START EXPEDITION.';
-        return;
-      }
-      roomCode = code; mode = 'ONLINE_COOP'; isHost = false; myPeerId = assignedId;
-      const myName = (document.getElementById('playerNameInput').value.trim() || 'MINER').toUpperCase();
-      sendNet({ type: 'JOIN_PROFILE', id: assignedId, name: myName, color: selectedSuitColor });
-      document.getElementById('joinStatusText').textContent = 'Joined! Waiting for Host to start...';
+      if (isLoopback) { showActiveMpLobbyUI(); return; }
+      roomCode = code; mode = 'ONLINE_COOP'; isHost = false; myPeerId = assignedId; myReadyState = false;
+      showActiveMpLobbyUI();
+      sendMyLoadoutUpdate();
     },
     handleNetMessage,
     (err) => {
@@ -273,24 +399,61 @@ document.getElementById('joinRoomBtn').onclick = () => {
     },
     (loopbackId) => {
       if (!lobbyRoster.has(loopbackId)) {
-        const p2Name = (document.getElementById('p2NameInput').value.trim() || 'MINER 2').toUpperCase();
-        lobbyRoster.set(loopbackId, { id: loopbackId, name: p2Name, color: '#9333ea' });
-        updateLobbyRosterUI();
+        lobbyRoster.set(loopbackId, { id: loopbackId, name: 'MINER 2', color: '#9333ea', isHost: false, ready: true });
+        broadcastLobbyState();
       }
     }
   );
 };
 
-function handleNetMessage(msg, senderId) {
-  if (msg.type === 'JOIN_PROFILE' && isHost) {
-    if (lobbyRoster.has(msg.id)) {
-      const entry = lobbyRoster.get(msg.id);
-      entry.name = msg.name; entry.color = msg.color;
-      updateLobbyRosterUI();
-      sendNet({ type: 'ROSTER_SYNC', roster: Array.from(lobbyRoster.values()) });
+document.getElementById('leaveMpLobbyBtn').onclick = () => {
+  if (!isHost) sendNet({ type: 'PLAYER_LEFT_LOBBY', id: myPeerId });
+  else sendNet({ type: 'HOST_CANCELED_MATCH' });
+  location.reload();
+};
+
+function triggerHostCanceledSequence() {
+  stageEnded = true;
+  const overlay = document.getElementById('hostCancelOverlay');
+  const secText = document.getElementById('hostCancelSecText');
+  overlay.classList.remove('hidden');
+  let sec = 10;
+  secText.textContent = sec;
+  const iv = setInterval(() => {
+    sec -= 1;
+    secText.textContent = sec;
+    if (sec <= 0) {
+      clearInterval(iv);
+      location.reload();
     }
-  } else if (msg.type === 'ROSTER_SYNC') {
-    document.getElementById('joinStatusText').textContent = `In Squad (${msg.roster.length}/5). Waiting for Host...`;
+  }, 1000);
+}
+
+document.getElementById('hostCancelMatchBtn').onclick = () => {
+  sendNet({ type: 'HOST_CANCELED_MATCH' });
+  triggerHostCanceledSequence();
+};
+
+function handleNetMessage(msg) {
+  if (msg.type === 'UPDATE_PLAYER' && isHost) {
+    const entry = lobbyRoster.get(msg.id);
+    if (entry) { entry.name = msg.name; entry.color = msg.color; entry.ready = msg.ready; broadcastLobbyState(); }
+  } else if (msg.type === 'PLAYER_LEFT_LOBBY' && isHost) {
+    lobbyRoster.delete(msg.id); broadcastLobbyState();
+  } else if (msg.type === 'KICK_PLAYER') {
+    if (msg.targetId === myPeerId) {
+      alert('You were kicked from the lobby by the Host.');
+      location.reload();
+    }
+  } else if (msg.type === 'LOBBY_STATE' && !isHost) {
+    lobbyRoster.clear();
+    msg.roster.forEach((r) => lobbyRoster.set(r.id, r));
+    renderAmongUsLobby();
+    const cfg = msg.hostSettings;
+    if (cfg) {
+      document.getElementById('mpGuestSettingsSummary').innerHTML =
+        `<strong>👑 HOST MATCH SETTINGS:</strong><br/>MAP: <strong>${cfg.mapType === 'GROCERY' ? 'DISTORTED STORE' : 'ABYSSAL CAVE'}</strong> • NODES: <strong>${cfg.nodeCount}</strong> • DWELLERS: <strong>${cfg.dwellers}</strong> (${cfg.dwellerDiff})`;
+    }
   } else if (msg.type === 'INIT_STAGE') {
     onlineModal.classList.add('hidden');
     stage = msg.stage; totalScore = msg.totalScore; settings = msg.settings;
@@ -299,6 +462,8 @@ function handleNetMessage(msg, senderId) {
   } else if (msg.type === 'CLIENT_POS' && isHost) {
     const targetM = miners.find((m) => m.id === msg.id);
     if (targetM) Object.assign(targetM, msg.miner);
+  } else if (msg.type === 'HOST_CANCELED_MATCH') {
+    triggerHostCanceledSequence();
   } else if (msg.type === 'WORLD_DELTA') {
     msg.miners.forEach((rm) => {
       const lm = miners.find((m) => m.id === rm.id);
@@ -362,6 +527,7 @@ function startStage(seed, playerCount = 1, customRoster = null) {
   document.getElementById('lobby').classList.add('hidden');
   document.getElementById('gameScreen').classList.remove('hidden');
   document.getElementById('endOverlay').classList.add('hidden');
+  document.getElementById('hostControlPanel').classList.toggle('hidden', !(mode === 'ONLINE_COOP' && isHost));
 
   if (!gameActive) { gameActive = true; requestAnimationFrame(loop); }
 
@@ -560,7 +726,6 @@ function loop() {
     for (let i = flares.length - 1; i >= 0; i--) if (--flares[i].life <= 0) flares.splice(i, 1);
     for (let i = bloodDrops.length - 1; i >= 0; i--) if ((bloodDrops[i].life -= dt) <= 0) bloodDrops.splice(i, 1);
 
-    // Lightweight 15 Hz Delta Sync (Supports 1,000+ Concurrent Players on Vercel + PeerJS)
     netSyncAccum += dt;
     if (mode === 'ONLINE_COOP' && !isHost && netSyncAccum >= 0.065) {
       netSyncAccum = 0;
