@@ -412,6 +412,39 @@ document.getElementById('leaveMpLobbyBtn').onclick = () => {
   location.reload();
 };
 
+function returnToSameMultiplayerLobby() {
+  gameActive = false;
+  stageEnded = true;
+  document.getElementById('gameScreen').classList.add('hidden');
+  document.getElementById('endOverlay').classList.add('hidden');
+  document.getElementById('hostCancelOverlay').classList.add('hidden');
+  document.getElementById('lobby').classList.remove('hidden');
+  setMenuSceneMode('STALK');
+
+  if (mode === 'ONLINE_COOP' && lobbyRoster.size > 0) {
+    myReadyState = false;
+    const rBtn = document.getElementById('mpToggleReadyBtn');
+    if (rBtn) {
+      rBtn.classList.remove('is-ready');
+      rBtn.classList.add('not-ready');
+      rBtn.textContent = '✕ NOT READY — CLICK TO READY';
+    }
+    if (isHost) {
+      for (const entry of lobbyRoster.values()) {
+        entry.ready = false;
+      }
+      onlineModal.classList.remove('hidden');
+      showActiveMpLobbyUI();
+      broadcastLobbyState();
+    } else {
+      onlineModal.classList.remove('hidden');
+      showActiveMpLobbyUI();
+      renderAmongUsLobby();
+      sendMyLoadoutUpdate();
+    }
+  }
+}
+
 function triggerHostCanceledSequence() {
   stageEnded = true;
   const overlay = document.getElementById('hostCancelOverlay');
@@ -424,7 +457,7 @@ function triggerHostCanceledSequence() {
     secText.textContent = `${(remainingMs / 1000).toFixed(1)}s remaining`;
     if (remainingMs <= 0) {
       clearInterval(iv);
-      location.reload();
+      returnToSameMultiplayerLobby();
     }
   }, 100);
 }
@@ -438,7 +471,7 @@ function handleNetMessage(msg) {
   if (msg.type === 'UPDATE_PLAYER' && isHost) {
     const entry = lobbyRoster.get(msg.id);
     if (entry) { entry.name = msg.name; entry.color = msg.color; entry.ready = msg.ready; broadcastLobbyState(); }
-  } else if (msg.type === 'PLAYER_LEFT_LOBBY' && isHost) {
+  } else if ((msg.type === 'PLAYER_LEFT_LOBBY' || msg.type === 'PLAYER_LEFT_GAME') && isHost) { miners = miners.filter((m) => m.id !== msg.id);
     lobbyRoster.delete(msg.id); broadcastLobbyState();
   } else if (msg.type === 'KICK_PLAYER') {
     if (msg.targetId === myPeerId) {
@@ -462,7 +495,7 @@ function handleNetMessage(msg) {
   } else if (msg.type === 'CLIENT_POS' && isHost) {
     const targetM = miners.find((m) => m.id === msg.id);
     if (targetM) Object.assign(targetM, msg.miner);
-  } else if (msg.type === 'HOST_CANCELED_MATCH') {
+  } else if (msg.type === 'RETURN_TO_LOBBY') { returnToSameMultiplayerLobby(); } else if (msg.type === 'HOST_CANCELED_MATCH') {
     triggerHostCanceledSequence();
   } else if (msg.type === 'WORLD_DELTA') {
     msg.miners.forEach((rm) => {
@@ -623,7 +656,7 @@ function handleInteractKey() {
       saveProfile();
 
       playMinecartCutscene(miners, stage, true, () => {
-        stage += 1; usedAdSelfRevive = false;
+        stage += 1;
         const nextSeed = Math.floor(Math.random() * 999999) + 1;
         const rosterArr = miners.map((pm) => ({ id: pm.id, name: pm.name, color: pm.suitColor }));
         if (mode === 'ONLINE_COOP' && isHost) {
@@ -653,9 +686,11 @@ function showGameOverModal(msg) {
   document.getElementById('endSub').textContent = msg;
   document.getElementById('endCoinsEarned').textContent = `+0 🪙`;
   document.getElementById('endScore').textContent = totalScore;
-  document.getElementById('medkitSelfReviveBtn').classList.toggle('hidden', profile.medikits <= 0);
+  const medBtn = document.getElementById('medkitSelfReviveBtn');
+  medBtn.disabled = profile.medikits <= 0;
+  medBtn.style.opacity = profile.medikits <= 0 ? '0.45' : '1';
   document.getElementById('endMedkitCnt').textContent = profile.medikits;
-  document.getElementById('adSelfReviveBtn').classList.toggle('hidden', usedAdSelfRevive);
+  document.getElementById('shareReviveBtn').classList.toggle('hidden', usedAdSelfRevive);
 }
 
 function applySelfRevive() {
@@ -672,12 +707,19 @@ document.getElementById('medkitSelfReviveBtn').onclick = () => {
   if (mode === 'ONLINE_COOP') sendNet({ type: 'SELF_REVIVE' });
 };
 
-document.getElementById('adSelfReviveBtn').onclick = () => {
+document.getElementById('shareReviveBtn').onclick = () => {
   if (usedAdSelfRevive) return;
   usedAdSelfRevive = true;
+  const shareUrl = mode === 'ONLINE_COOP' && roomCode ? getInviteUrl(roomCode) : (window.location.origin + window.location.pathname);
+  const shareMsg = `🕯️ I almost got devoured by Dweller K5! Join me & see if you can survive: ${shareUrl}`;
+  if (navigator.share) {
+    navigator.share({ title: 'Dweller K5 — Cave Dweller Survival', text: shareMsg, url: shareUrl }).catch(() => {});
+  } else if (navigator.clipboard) {
+    navigator.clipboard.writeText(shareMsg).catch(() => {});
+  }
   document.getElementById('endOverlay').classList.add('hidden');
   const adOverlay = document.getElementById('adOverlay'); adOverlay.classList.remove('hidden');
-  let sec = 3; document.getElementById('adCountdownText').textContent = sec;
+  let sec = 2; document.getElementById('adCountdownText').textContent = sec;
   const iv = setInterval(() => {
     sec -= 1; document.getElementById('adCountdownText').textContent = sec;
     if (sec <= 0) { clearInterval(iv); adOverlay.classList.add('hidden'); applySelfRevive(); if (mode === 'ONLINE_COOP') sendNet({ type: 'SELF_REVIVE' }); }
@@ -686,15 +728,30 @@ document.getElementById('adSelfReviveBtn').onclick = () => {
 
 document.getElementById('endShopBtn').onclick = () => { saveProfile(); shopModal.classList.remove('hidden'); };
 document.getElementById('retryBtn').onclick = () => { stage = 1; totalScore = 0; usedAdSelfRevive = false; startStage(Math.floor(Math.random() * 999999) + 1, miners.length); };
-document.getElementById('exitBtn').onclick = () => location.reload();
-const bottomLeaveBtn = document.getElementById('bottomLeaveMatchBtn');
-if (bottomLeaveBtn) {
-  bottomLeaveBtn.onclick = () => {
-    if (mode === 'ONLINE_COOP' && !isHost) sendNet({ type: 'PLAYER_LEFT_LOBBY', id: myPeerId });
-    location.reload();
-  };
+function handleLeaveCurrentMatch() {
+  if (mode === 'ONLINE_COOP') {
+    if (isHost) {
+      // Host returns everyone back to the same active Multiplayer Lobby
+      sendNet({ type: 'RETURN_TO_LOBBY' });
+      returnToSameMultiplayerLobby();
+    } else {
+      // Guest leaves active match and returns to the same Multiplayer Lobby (or leaves via Leave Lobby button)
+      sendNet({ type: 'PLAYER_LEFT_GAME', id: myPeerId });
+      returnToSameMultiplayerLobby();
+    }
+  } else {
+    gameActive = false;
+    stageEnded = true;
+    document.getElementById('gameScreen').classList.add('hidden');
+    document.getElementById('endOverlay').classList.add('hidden');
+    document.getElementById('lobby').classList.remove('hidden');
+    setMenuSceneMode('STALK');
+  }
 }
 
+document.getElementById('exitBtn').onclick = handleLeaveCurrentMatch;
+const bottomLeaveBtn = document.getElementById('bottomLeaveMatchBtn');
+if (bottomLeaveBtn) bottomLeaveBtn.onclick = handleLeaveCurrentMatch;
 let lastTick = Date.now();
 function loop() {
   const now = Date.now(), dt = (now - lastTick) / 1000; lastTick = now;

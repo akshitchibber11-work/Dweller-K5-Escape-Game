@@ -483,16 +483,16 @@
         <div>COINS EARNED: <strong id="endCoinsEarned">+0 🪙</strong></div>
         <div>TOTAL SCORE: <strong id="endScore">0</strong></div>
       </div>
-      <div class="modal-btn-row">
-        <button id="medkitSelfReviveBtn" class="btn stone hidden">➕ USE MEDIKIT (<span id="endMedkitCnt">0</span>)</button>
-        <button id="adSelfReviveBtn" class="btn reward pulse hidden">🎬 WATCH AD TO REVIVE</button>
+      <div class="modal-btn-row" style="flex-wrap:wrap;">
+        <button id="medkitSelfReviveBtn" class="btn amber">➕ USE MEDIKIT (<span id="endMedkitCnt">0</span>)</button>
+        <button id="shareReviveBtn" class="btn reward pulse">🔗 SHARE TO A FRIEND FOR FREE REVIVE (1x PER MATCH)</button>
         <button id="endShopBtn" class="btn stone">🛒 ARMORY</button>
-        <button id="retryBtn" class="btn amber">TRY AGAIN</button>
+        <button id="retryBtn" class="btn stone">TRY AGAIN</button>
       </div>
     </div>
 
     <div id="adOverlay" class="glass-modal hidden">
-      <div class="badge">SPONSORED REWARDED AD</div>
+      <div class="badge">FRIEND INVITE SHARED</div>
       <h3>SELF-REVIVING AT BASE CAMP...</h3>
       <p>Resuming in <strong id="adCountdownText">3</strong>s</p>
     </div>
