@@ -406,17 +406,11 @@
       <canvas id="cutsceneCanvas" width="900" height="540" class="jumpscare-layer hidden"></canvas>
       <canvas id="jumpscareCanvas" width="900" height="540" class="jumpscare-layer hidden"></canvas>
 
-      <!-- Host Mid-Game Control Panel -->
-      <div id="hostControlPanel" class="host-panel hidden">
-        <span>👑 HOST</span>
-        <button type="button" id="hostCancelMatchBtn" class="btn-danger-mini">CANCEL MATCH</button>
-      </div>
-
       <!-- 10-Second Host Match Canceled Countdown Overlay -->
       <div id="hostCancelOverlay" class="glass-modal hidden" style="z-index:65; border-color:#ef4444;">
         <div class="badge">MATCH TERMINATED</div>
         <h3 style="color:#ef4444; margin:8px 0;">The Host has cancelled the match and you are being redirected to the lobby</h3>
-        <p class="desc" style="font-size:13px;">Redirecting in <strong id="hostCancelSecText" style="color:#fbbf24; font-size:18px;">10</strong> seconds...</p>
+        <p class="desc" style="font-size:13px;"><strong id="hostCancelSecText" style="color:#fbbf24; font-size:18px;">10.0s remaining</strong></p>
       </div>
 
       <!-- 3x3 CRAFTING TABLE [R] -->
@@ -475,6 +469,10 @@
         <div class="res-item"><span class="gem-icon green"></span><span id="cntGreen">0</span></div>
         <div class="res-item"><span class="gem-icon blue"></span><span id="cntBlue">0</span></div>
         <button id="openCraftHudBtn" class="craft-pill">⚒️ 3×3 CRAFT [R] | 🔋 <strong id="cntBat">0</strong></button>
+        <div id="bottomMatchControls" style="margin-left:auto; display:flex; align-items:center; gap:8px;">
+          <button type="button" id="hostCancelMatchBtn" class="btn-danger-mini hidden">👑 CANCEL MATCH</button>
+          <button type="button" id="bottomLeaveMatchBtn" class="btn-danger-mini" style="background:#b91c1c;">🚪 LEAVE MATCH</button>
+        </div>
       </div>
     </div>
 

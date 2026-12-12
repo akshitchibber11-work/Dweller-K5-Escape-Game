@@ -5,7 +5,7 @@ import { generateGroceryMap } from './maps/groceryMap.js';
 import { createMiner, stepMiner, tryCoopMedikitRevive } from './miner.js';
 import { spawnDwellers, updateDwellers } from './dweller.js';
 import { makeRoomCode, getInviteUrl, hostOnlineRoom, joinOnlineRoom, sendNet } from './network.js';
-import { startMenuScene } from './menuScene.js';
+import { startMenuScene, setMenuSceneMode, stopMenuScene } from './menuScene.js';
 import { playMinecartCutscene } from './cutscene.js';
 import { triggerDwellerJumpscare } from './jumpscare.js';
 import { renderCavern } from './renderer.js';
@@ -21,7 +21,7 @@ initFlipbook();
 let isGoogleSignedIn = false;
 
 // 1. Hero PLAY Button -> Opens Disclaimer
-document.getElementById('splashPlayBtn').onclick = () => {
+document.getElementById('splashPlayBtn').onclick = () => { setMenuSceneMode('STALK');
   playSound(240, 'triangle', 0.22, 0.08, 480);
   document.getElementById('splashPlayWrap').classList.add('hidden');
   document.getElementById('disclaimerModal').classList.remove('hidden');
@@ -417,16 +417,16 @@ function triggerHostCanceledSequence() {
   const overlay = document.getElementById('hostCancelOverlay');
   const secText = document.getElementById('hostCancelSecText');
   overlay.classList.remove('hidden');
-  let sec = 10;
-  secText.textContent = sec;
+  let remainingMs = 10000;
+  secText.textContent = `${(remainingMs / 1000).toFixed(1)}s remaining`;
   const iv = setInterval(() => {
-    sec -= 1;
-    secText.textContent = sec;
-    if (sec <= 0) {
+    remainingMs = Math.max(0, remainingMs - 100);
+    secText.textContent = `${(remainingMs / 1000).toFixed(1)}s remaining`;
+    if (remainingMs <= 0) {
       clearInterval(iv);
       location.reload();
     }
-  }, 1000);
+  }, 100);
 }
 
 document.getElementById('hostCancelMatchBtn').onclick = () => {
@@ -524,10 +524,10 @@ function startStage(seed, playerCount = 1, customRoster = null) {
   }
 
   dwellers = spawnDwellers(finalDwellers, stage, settings.dwellerDiff || 'NORMAL');
-  document.getElementById('lobby').classList.add('hidden');
+  stopMenuScene(); document.getElementById('lobby').classList.add('hidden');
   document.getElementById('gameScreen').classList.remove('hidden');
   document.getElementById('endOverlay').classList.add('hidden');
-  document.getElementById('hostControlPanel').classList.toggle('hidden', !(mode === 'ONLINE_COOP' && isHost));
+  document.getElementById('hostCancelMatchBtn').classList.toggle('hidden', !(mode === 'ONLINE_COOP' && isHost));
 
   if (!gameActive) { gameActive = true; requestAnimationFrame(loop); }
 
@@ -687,6 +687,13 @@ document.getElementById('adSelfReviveBtn').onclick = () => {
 document.getElementById('endShopBtn').onclick = () => { saveProfile(); shopModal.classList.remove('hidden'); };
 document.getElementById('retryBtn').onclick = () => { stage = 1; totalScore = 0; usedAdSelfRevive = false; startStage(Math.floor(Math.random() * 999999) + 1, miners.length); };
 document.getElementById('exitBtn').onclick = () => location.reload();
+const bottomLeaveBtn = document.getElementById('bottomLeaveMatchBtn');
+if (bottomLeaveBtn) {
+  bottomLeaveBtn.onclick = () => {
+    if (mode === 'ONLINE_COOP' && !isHost) sendNet({ type: 'PLAYER_LEFT_LOBBY', id: myPeerId });
+    location.reload();
+  };
+}
 
 let lastTick = Date.now();
 function loop() {

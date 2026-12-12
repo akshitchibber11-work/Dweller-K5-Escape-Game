@@ -1,102 +1,264 @@
+let rafId = null;
+let sceneMode = 'CHASE'; // 'CHASE' (Home Hero) | 'STALK' (Disclaimer/Lobby) | 'STOPPED' (In-Game)
+
+export function setMenuSceneMode(nextMode) {
+  sceneMode = nextMode;
+  if (nextMode === 'STOPPED') {
+    stopMenuScene();
+  } else if (!rafId) {
+    startMenuScene();
+  }
+}
+
+export function stopMenuScene() {
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+}
+
 export function startMenuScene() {
-  const menuCanvas = document.getElementById('menuSceneCanvas');
-  const mCtx = menuCanvas.getContext('2d');
-  const mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+  const canvas = document.getElementById('menuSceneCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (rafId !== null) return;
 
-  window.addEventListener('mousemove', (e) => {
-    mouse.x = e.clientX;
-    mouse.y = e.clientY;
-  });
+  let t = 0;
+  let bloodSplatterAlpha = 0;
+  let bloodDrops = [];
+  let lastAct = 0;
 
-  function resize() {
-    menuCanvas.width = window.innerWidth;
-    menuCanvas.height = window.innerHeight;
+  const pillars = Array.from({ length: 10 }, (_, i) => ({
+    x: i * 240,
+    w: 52 + (i % 3) * 26
+  }));
+
+  function drawPixelMiner(mx, groundY, suitColor, runPhase, isRunning, scale = 1) {
+    const bounce = isRunning ? Math.abs(Math.sin(runPhase)) * 5 * scale : 0;
+    const my = groundY - bounce;
+
+    // Lantern cone
+    const flicker = 0.9 + Math.sin(t * 11 + runPhase) * 0.1;
+    const cone = ctx.createRadialGradient(mx + 22 * scale, my - 22 * scale, 4, mx + 75 * scale, my - 22 * scale, 145 * scale * flicker);
+    cone.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
+    cone.addColorStop(0.55, 'rgba(245, 158, 11, 0.10)');
+    cone.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.arc(mx + 45 * scale, my - 22 * scale, 145 * scale * flicker, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Small pixelated running legs
+    const stride = isRunning ? Math.sin(runPhase) * 9 * scale : 0;
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(mx - 7 * scale + stride, groundY - 12 * scale, 6 * scale, 12 * scale);
+    ctx.fillRect(mx + 2 * scale - stride, groundY - 12 * scale, 6 * scale, 12 * scale);
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(mx - 7 * scale + stride, groundY - 3 * scale, 7 * scale, 3 * scale);
+    ctx.fillRect(mx + 2 * scale - stride, groundY - 3 * scale, 7 * scale, 3 * scale);
+
+    // Torso & helmet
+    ctx.fillStyle = suitColor;
+    ctx.fillRect(mx - 10 * scale, my - 34 * scale, 20 * scale, 22 * scale);
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillRect(mx - 9 * scale, my - 48 * scale, 18 * scale, 13 * scale);
+
+    // Visor + two dotted eyes
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(mx + 1 * scale, my - 45 * scale, 9 * scale, 6 * scale);
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(mx + 3 * scale, my - 43 * scale, 2 * scale, 2 * scale);
+    ctx.fillRect(mx + 7 * scale, my - 43 * scale, 2 * scale, 2 * scale);
+
+    // Held lantern
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(mx + 12 * scale, my - 24 * scale, 6 * scale, 8 * scale);
   }
-  window.addEventListener('resize', resize);
-  resize();
 
-  function renderMenu(time) {
-    const w = menuCanvas.width;
-    const h = menuCanvas.height;
+  function drawDweller(dwX, groundY, stridePhase, isRunning, isLunging = false) {
+    const bounce = isRunning ? Math.abs(Math.cos(stridePhase)) * 8 : 0;
+    const dwY = groundY - bounce - (isLunging ? 16 : 0);
 
-    const bgGrad = mCtx.createRadialGradient(w * 0.5, h * 0.45, 30, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-    bgGrad.addColorStop(0, '#161116');
-    bgGrad.addColorStop(0.45, '#09080c');
-    bgGrad.addColorStop(1, '#020203');
-    mCtx.fillStyle = bgGrad;
-    mCtx.fillRect(0, 0, w, h);
+    const glow = ctx.createRadialGradient(dwX, dwY - 56, 8, dwX, dwY - 56, 145);
+    glow.addColorStop(0, 'rgba(220, 38, 38, 0.32)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(dwX, dwY - 56, 145, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Jagged Subterranean Rock Pillars
-    for (let i = 0; i < 12; i++) {
-      const bx = w * (0.04 + i * 0.08);
-      const by = h * (0.12 + Math.sin(i * 0.9) * 0.08);
-      const rockGrad = mCtx.createLinearGradient(bx, by, bx + 95, by + 190);
-      rockGrad.addColorStop(0, '#1f1d24');
-      rockGrad.addColorStop(1, '#050507');
-      mCtx.fillStyle = rockGrad;
-      mCtx.fillRect(bx, by, 92, 170 + (i % 3) * 45);
+    // Long shadow legs
+    const leg = isRunning ? Math.sin(stridePhase) * 18 : 0;
+    ctx.strokeStyle = '#07070a';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(dwX - 6, dwY - 34);
+    ctx.lineTo(dwX + leg, groundY);
+    ctx.moveTo(dwX + 6, dwY - 34);
+    ctx.lineTo(dwX - leg, groundY);
+    ctx.stroke();
+
+    // Tall hunched pitch-black body
+    ctx.fillStyle = '#07070a';
+    ctx.fillRect(dwX - 18, dwY - 102, 36, 70);
+
+    // Reaching clawed arms
+    const reach = isLunging ? 26 : (isRunning ? Math.cos(stridePhase) * 10 : 0);
+    ctx.strokeStyle = '#07070a';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(dwX + 10, dwY - 86);
+    ctx.lineTo(dwX + 42 + reach, dwY - 62 + (isLunging ? 18 : 0));
+    ctx.moveTo(dwX + 6, dwY - 78);
+    ctx.lineTo(dwX + 36 - reach * 0.5, dwY - 50 + (isLunging ? 18 : 0));
+    ctx.stroke();
+
+    // Glowing crimson eyes
+    ctx.fillStyle = '#ef4444';
+    ctx.shadowColor = '#ef4444';
+    ctx.shadowBlur = 18;
+    ctx.fillRect(dwX + 2, dwY - 92, 9, 5);
+    ctx.fillRect(dwX + 14, dwY - 92, 9, 5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(dwX + 6, dwY - 91, 3, 3);
+    ctx.fillRect(dwX + 18, dwY - 91, 3, 3);
+    ctx.shadowBlur = 0;
+  }
+
+  function frame() {
+    if (sceneMode === 'STOPPED') {
+      rafId = null;
+      return;
     }
 
-    // Lurking Dweller Silhouette with Cursor-Tracking White Eye Pupils
-    const dwX = w * 0.21;
-    const dwY = h * 0.44 + Math.sin(time * 0.0025) * 3;
-    mCtx.save();
-    mCtx.translate(dwX, dwY);
-
-    const dwAura = mCtx.createRadialGradient(0, -20, 8, 0, -20, 135);
-    dwAura.addColorStop(0, 'rgba(185, 28, 28, 0.35)');
-    dwAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    mCtx.fillStyle = dwAura;
-    mCtx.beginPath();
-    mCtx.arc(0, -20, 135, 0, Math.PI * 2);
-    mCtx.fill();
-
-    // Tall Creepy Silhouette
-    mCtx.fillStyle = '#050507';
-    mCtx.fillRect(-20, -76, 40, 102);
-    mCtx.fillRect(-28, -58, 8, 96);
-    mCtx.fillRect(20, -58, 8, 96);
-    mCtx.fillRect(-15, 26, 10, 68);
-    mCtx.fillRect(5, 26, 10, 68);
-
-    // Glowing Crimson Eye Sockets
-    mCtx.fillStyle = '#ef4444';
-    mCtx.shadowColor = '#ef4444';
-    mCtx.shadowBlur = 18;
-    mCtx.fillRect(-14, -58, 11, 6);
-    mCtx.fillRect(3, -58, 11, 6);
-    mCtx.shadowBlur = 0;
-
-    // White Inner Eye Dots Tracking Mouse Cursor!
-    const angle = Math.atan2(mouse.y - (dwY - 55), mouse.x - dwX);
-    const pupilOffX = Math.cos(angle) * 3.2;
-    const pupilOffY = Math.sin(angle) * 1.6;
-    mCtx.fillStyle = '#ffffff';
-    mCtx.fillRect(-10 + pupilOffX, -56.5 + pupilOffY, 3, 3);
-    mCtx.fillRect(7 + pupilOffX, -56.5 + pupilOffY, 3, 3);
-    mCtx.restore();
-
-    // Two Foreground Miners Gazing into the Dark Cavern
-    [{ x: w * 0.78, y: h * 0.76, scale: 1.2 }, { x: w * 0.85, y: h * 0.81, scale: 1.1 }].forEach((mp) => {
-      mCtx.save();
-      mCtx.translate(mp.x, mp.y);
-      mCtx.scale(mp.scale, mp.scale);
-      const glow = mCtx.createRadialGradient(0, -10, 5, 0, -10, 130);
-      glow.addColorStop(0, 'rgba(251, 191, 36, 0.25)');
-      glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
-      mCtx.fillStyle = glow;
-      mCtx.beginPath(); mCtx.arc(0, -10, 130, 0, Math.PI * 2); mCtx.fill();
-
-      mCtx.fillStyle = '#1c1917'; mCtx.fillRect(-18, -24, 36, 42);
-      mCtx.fillStyle = '#ea580c'; mCtx.fillRect(-14, -6, 28, 22);
-      mCtx.fillStyle = '#f59e0b'; mCtx.fillRect(-16, -28, 32, 20);
-      mCtx.fillStyle = '#fef08a'; mCtx.fillRect(-14, -22, 8, 6);
-      mCtx.restore();
-    });
-
-    if (!document.getElementById('lobby').classList.contains('hidden') || !document.getElementById('splashPlayWrap').classList.contains('hidden')) {
-      requestAnimationFrame(renderMenu);
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
     }
+
+    const w = canvas.width;
+    const h = canvas.height;
+    const groundY = Math.floor(h * 0.78);
+    t += 0.05;
+
+    ctx.fillStyle = '#050508';
+    ctx.fillRect(0, 0, w, h);
+
+    // Calm STALK mode (used once PLAY is clicked so Disclaimer/Lobby stays calm & clean)
+    if (sceneMode === 'STALK') {
+      for (let i = 0; i < pillars.length; i++) {
+        ctx.fillStyle = '#0b0b10';
+        ctx.fillRect((i * 210) % w, 0, 58, groundY);
+      }
+      ctx.fillStyle = '#0e0e14';
+      ctx.fillRect(0, groundY, w, h - groundY);
+      drawDweller(w * 0.22, groundY, 0, false, false);
+      drawPixelMiner(w * 0.76, groundY, '#ea580c', 0, false, 1);
+      drawPixelMiner(w * 0.83, groundY, '#9333ea', 0, false, 1);
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+
+    // 3-ACT CINEMATIC HORROR CHASE LOOP (21-second full cycle: 7s per Act)
+    const cycleSec = (t * 0.32) % 21;
+    const act = cycleSec < 7 ? 1 : (cycleSec < 14 ? 2 : 3);
+    const actProgress = (cycleSec % 7) / 7; // 0.0 -> 1.0
+
+    if (act !== lastAct) {
+      lastAct = act;
+      if (act === 2) bloodSplatterAlpha = 0;
+    }
+
+    const scrollSpd = act === 3 && actProgress > 0.55 ? 1.5 : 5.8;
+    for (const p of pillars) {
+      p.x -= scrollSpd;
+      if (p.x + p.w < -60) p.x = w + 120;
+      ctx.fillStyle = '#0b0b10';
+      ctx.fillRect(p.x, 0, p.w, groundY);
+    }
+
+    // Cavern ground + minecart rails in Act 3
+    ctx.fillStyle = '#0e0e14';
+    ctx.fillRect(0, groundY, w, h - groundY);
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(0, groundY, w, 4);
+
+    if (act === 1) {
+      // ACT 1: Aggressive Dweller chasing 2 panicked miners across the entire screen
+      const leadX = -80 + actProgress * (w + 340);
+      drawPixelMiner(leadX, groundY, '#ea580c', t * 4.2, true, 1);
+      drawPixelMiner(leadX - 72, groundY, '#9333ea', t * 4.2 + 1.5, true, 1);
+      drawDweller(leadX - 185 + Math.sin(t * 2.2) * 14, groundY, t * 3.8, true, false);
+    } else if (act === 2) {
+      // ACT 2: Dweller pounces on trailing miner (quick non-aggressive blood splatter) while front miner keeps sprinting!
+      const frontX = w * 0.25 + actProgress * (w * 0.85);
+      drawPixelMiner(frontX, groundY, '#ea580c', t * 4.6, true, 1);
+
+      const victimX = w * 0.16 + Math.min(actProgress, 0.42) * (w * 0.55);
+      if (actProgress < 0.42) {
+        drawPixelMiner(victimX, groundY, '#9333ea', t * 4.4 + 1.2, true, 1);
+        drawDweller(victimX - 95 + actProgress * 140, groundY, t * 4.1, true, false);
+      } else {
+        // Trigger subtle screen blood splatter once upon pounce
+        if (actProgress < 0.46 && bloodSplatterAlpha <= 0.05) {
+          bloodSplatterAlpha = 0.42;
+          bloodDrops = Array.from({ length: 9 }, () => ({
+            x: w * (0.28 + Math.random() * 0.44),
+            y: h * (0.22 + Math.random() * 0.48),
+            r: 4 + Math.random() * 9
+          }));
+        }
+        drawDweller(victimX, groundY, t * 2.5, false, true);
+      }
+    } else {
+      // ACT 3: Surviving miner jumps into a minecart and escapes while Dweller stops & watches!
+      ctx.fillStyle = '#52525b';
+      ctx.fillRect(0, groundY - 3, w, 3);
+
+      const stopX = w * 0.46;
+      const cartX = w * 0.12 + actProgress * (w * 1.05);
+      const dwX = Math.min(stopX, cartX - 155);
+      const dwStillRunning = dwX < stopX - 2;
+
+      // Minecart body & spinning wheels
+      ctx.fillStyle = '#3f3f46';
+      ctx.fillRect(cartX - 24, groundY - 24, 48, 18);
+      ctx.strokeStyle = '#a1a1aa';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cartX - 24, groundY - 24, 48, 18);
+      ctx.fillStyle = '#18181b';
+      ctx.beginPath();
+      ctx.arc(cartX - 14, groundY - 5, 5, 0, Math.PI * 2);
+      ctx.arc(cartX + 14, groundY - 5, 5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Miner riding inside the minecart
+      drawPixelMiner(cartX, groundY - 12, '#ea580c', 0, false, 0.92);
+
+      // Dweller runs until stopX, then stands still watching the miner escape
+      drawDweller(dwX, groundY, t * 3.8, dwStillRunning, false);
+    }
+
+    // Quick subtle crimson lens splatter from Act 2 pounce
+    if (bloodSplatterAlpha > 0.01) {
+      ctx.fillStyle = `rgba(185, 28, 28, ${bloodSplatterAlpha})`;
+      for (const b of bloodDrops) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      bloodSplatterAlpha *= 0.965;
+    }
+
+    // Edge vignette
+    const vig = ctx.createRadialGradient(w / 2, h / 2, h * 0.25, w / 2, h / 2, w * 0.68);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(5, 5, 8, 0.82)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
+
+    rafId = requestAnimationFrame(frame);
   }
-  requestAnimationFrame(renderMenu);
+
+  rafId = requestAnimationFrame(frame);
 }
