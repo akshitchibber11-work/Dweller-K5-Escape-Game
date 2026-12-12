@@ -10,7 +10,6 @@
 </head>
 <body>
   <canvas id="menuSceneCanvas"></canvas>
-
   <aside class="side-ad left-ad"><span>AD SLOT<br/>160 x 600</span></aside>
   <aside class="side-ad right-ad"><span>AD SLOT<br/>160 x 600</span></aside>
 
@@ -156,9 +155,13 @@
       <div class="glass-card">
         <h3>HOST ROOM</h3>
         <button id="createRoomBtn" class="btn amber">CREATE ROOM CODE</button>
-        <div id="hostRoomBox" class="room-box hidden">
-          <span>CODE: <strong id="roomCodeText">-----</strong></span>
-          <button id="copyCodeBtn" class="glass-btn mini">COPY</button>
+        <div id="hostRoomBox" class="room-box hidden" style="flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+            <span>CODE: <strong id="roomCodeText">-----</strong> (<span id="squadCountText">1/5</span>)</span>
+            <button id="copyCodeBtn" class="glass-btn mini">COPY LINK</button>
+          </div>
+          <div id="squadRosterList" style="font-size:10px; color:#a1a1aa; width:100%; text-align:left;"></div>
+          <button id="startOnlineRoomBtn" class="btn green" style="width:100%; background:#4ade80; color:#050507;">▶ START EXPEDITION (1–5 PLAYERS)</button>
         </div>
         <p id="hostStatusText" class="status">Generate a 5-digit code to invite your friend.</p>
       </div>

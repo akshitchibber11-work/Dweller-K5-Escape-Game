@@ -18,7 +18,7 @@ export function generateCaveMap(seed, stageNum, oreQty = 26, oreTypesMode = 'ALL
     const row = [];
     for (let c = 0; c < COLS; c++) {
       const isBorder = r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1;
-      const isObsidian = !isBorder && rng() < Math.min(0.16, (stageNum - 1) * 0.03);
+      const isObsidian = !isBorder && rng() < Math.min(0.18, (stageNum - 1) * 0.03 + (nodeCount - 2) * 0.02);
       row.push({
         kind: (isBorder || isObsidian) ? 'bedrock' : 'block',
         hp: (isBorder || isObsidian) ? 999 : baseBlockHp,
@@ -38,22 +38,28 @@ export function generateCaveMap(seed, stageNum, oreQty = 26, oreTypesMode = 'ALL
   }
 
   const tunnelRow = BASE_CAMP.r;
-  const portalCol = BASE_CAMP.c - 6;
+  const portalCol = Math.max(2, BASE_CAMP.c - 6);
   for (let c = portalCol; c <= BASE_CAMP.c; c++) {
     for (let dr = -1; dr <= 1; dr++) {
       if (grid[tunnelRow + dr]?.[c]) { grid[tunnelRow + dr][c].kind = 'floor'; grid[tunnelRow + dr][c].hp = 0; grid[tunnelRow + dr][c].height = 0; }
     }
   }
 
+  // Dynamic destinations scaled across the larger COLS x ROWS arena
   const targets = [
-    { c: 6, r: 5 }, { c: COLS - 7, r: 5 }, { c: 6, r: ROWS - 6 }, { c: COLS - 7, r: ROWS - 6 },
-    { c: 11, r: 16 }, { c: COLS - 12, r: 16 }, { c: 22, r: 6 }, { c: 22, r: ROWS - 7 }
+    { c: 5, r: 5 }, { c: COLS - 6, r: 5 },
+    { c: 5, r: ROWS - 6 }, { c: COLS - 6, r: ROWS - 6 },
+    { c: Math.floor(COLS * 0.25), r: BASE_CAMP.r },
+    { c: Math.floor(COLS * 0.75), r: BASE_CAMP.r },
+    { c: BASE_CAMP.c, r: 5 },
+    { c: BASE_CAMP.c, r: ROWS - 6 }
   ];
   const openSpots = [];
+  const walkSteps = Math.floor((COLS + ROWS) * 0.85);
 
   for (const t of targets) {
     let wc = BASE_CAMP.c, wr = BASE_CAMP.r;
-    for (let step = 0; step < 58; step++) {
+    for (let step = 0; step < walkSteps; step++) {
       const brush = rng() < 0.35 ? 2 : 1;
       for (let dr = -brush; dr <= brush; dr++) {
         for (let dc = -brush; dc <= brush; dc++) {
@@ -78,7 +84,7 @@ export function generateCaveMap(seed, stageNum, oreQty = 26, oreTypesMode = 'ALL
   const nodeTowers = openSpots.slice(0, Math.min(openSpots.length, nodeCount)).map((sp, idx) => ({
     id: idx + 1, x: sp.x, y: sp.y, powered: false, recipe: null
   }));
-  const litZones = openSpots.slice(0, Math.min(4, openSpots.length)).map((sp) => ({ x: sp.x, y: sp.y, r: 82 }));
+  const litZones = openSpots.slice(0, Math.min(5, openSpots.length)).map((sp) => ({ x: sp.x, y: sp.y, r: 85 }));
 
   const blockList = [];
   for (let r = 2; r < ROWS - 2; r++) {
@@ -92,9 +98,10 @@ export function generateCaveMap(seed, stageNum, oreQty = 26, oreTypesMode = 'ALL
   }
 
   const orePool = oreTypesMode === 'NO_BLUE' ? ['yellow', 'red', 'green'] : ['yellow', 'red', 'green', 'blue'];
-  const count = Math.min(oreQty, blockList.length);
+  const scaledOreCount = Math.max(oreQty, nodeCount * 6);
+  const count = Math.min(scaledOreCount, blockList.length);
   for (let i = 0; i < count; i++) blockList[i].gem = orePool[i % orePool.length];
-  for (let i = count; i < Math.min(count + 10, blockList.length); i++) blockList[i].gem = 'fuel';
+  for (let i = count; i < Math.min(count + 14, blockList.length); i++) blockList[i].gem = 'fuel';
 
   return {
     mapType: 'CAVE',
