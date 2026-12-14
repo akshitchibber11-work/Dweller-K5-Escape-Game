@@ -9,12 +9,17 @@ function drawFacetedGem(ctx, cx, cy, size, color) {
 }
 
 function drawPixelPickaxe(ctx, miner) {
-  if (miner.pickSwing <= 0) return;
-  ctx.save(); ctx.translate(miner.x, miner.y - 2); ctx.scale(miner.facing || 1, 1);
-  ctx.rotate(-1.1 + (1 - miner.pickSwing) * 1.95);
+  if ((miner.pickSwing || 0) <= 0) return;
+  ctx.save();
+  ctx.translate(miner.x + (miner.facing || 1) * 4, miner.y - 2);
+  ctx.scale((miner.facing || 1) * 0.68, 0.68);
+  ctx.rotate(-1.15 + (1 - miner.pickSwing) * 2.1);
   ctx.fillStyle = '#78350f';
-  for (let x = 4; x <= 16; x += 4) ctx.fillRect(x, -2, 4, 4);
-  ctx.fillStyle = '#e4e4e7'; ctx.fillRect(16, -10, 4, 20); ctx.fillRect(12, -12, 4, 4); ctx.fillRect(12, 8, 4, 4);
+  for (let x = 3; x <= 12; x += 3) ctx.fillRect(x, -1.5, 3, 3);
+  ctx.fillStyle = '#e4e4e7';
+  ctx.fillRect(12, -7, 3, 14);
+  ctx.fillRect(9, -8.5, 3, 3);
+  ctx.fillRect(9, 5.5, 3, 3);
   ctx.restore();
 }
 
@@ -37,13 +42,33 @@ function drawMinimap(ctx, viewX, viewY, viewW, focusMiner, miners, dwellers, nod
   ctx.fillRect(mx, my, mmW, mmH); ctx.strokeRect(mx, my, mmW, mmH);
 
   const sx = mmW / (COLS * TILE), sy = mmH / (ROWS * TILE);
-  ctx.fillStyle = '#38bdf8';
-  for (const nt of nodeTowers) { ctx.beginPath(); ctx.arc(mx + nt.x * sx, my + nt.y * sy, 2.5, 0, Math.PI * 2); ctx.fill(); }
+  const blinkOn = Math.sin(Date.now() * 0.009) > 0;
+
+  // Battery Nodes on side minimap: blinking red when unpowered, solid green when fixed!
+  for (const nt of nodeTowers) {
+    if (nt.powered) {
+      ctx.fillStyle = '#4ade80';
+    } else {
+      ctx.fillStyle = blinkOn ? '#ef4444' : 'rgba(239, 68, 68, 0.28)';
+    }
+    ctx.beginPath();
+    ctx.arc(mx + nt.x * sx, my + nt.y * sy, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   ctx.fillStyle = '#ef4444';
   for (const dw of dwellers) { ctx.beginPath(); ctx.arc(mx + dw.x * sx, my + dw.y * sy, 3, 0, Math.PI * 2); ctx.fill(); }
+
   miners.forEach((m) => {
-    ctx.fillStyle = m.id === focusMiner.id ? '#fbbf24' : '#c084fc';
-    ctx.beginPath(); ctx.arc(mx + m.x * sx, my + m.y * sy, 3, 0, Math.PI * 2); ctx.fill();
+    if (m.downed) {
+      const px = mx + m.x * sx, py = my + m.y * sy;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - 3.5, py - 1, 7, 2);
+      ctx.fillRect(px - 1, py - 3.5, 2, 7);
+    } else {
+      ctx.fillStyle = m.id === focusMiner.id ? '#fbbf24' : '#c084fc';
+      ctx.beginPath(); ctx.arc(mx + m.x * sx, my + m.y * sy, 3, 0, Math.PI * 2); ctx.fill();
+    }
   });
   ctx.restore();
 }
@@ -70,6 +95,91 @@ function drawDweller(ctx, dw) {
   ctx.restore();
 }
 
+function drawMinerCharacter(ctx, m) {
+  if (m.downed) {
+    ctx.fillStyle = m.suitColor || '#ea580c'; ctx.fillRect(m.x - 13, m.y - 4, 18, 9);
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(m.x + 5, m.y - 5, 8, 9);
+    const cx = m.x, cy = m.y - 20, r = 9;
+    ctx.save();
+    ctx.fillStyle = '#fca5a5'; ctx.font = 'bold 9px "JetBrains Mono"'; ctx.textAlign = 'center';
+    ctx.fillText(`${Math.max(0, m.bleedTimer || 0).toFixed(1)}s`, cx, cy - 13);
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    const prog = Math.min(1, (m.reviveProgress || 0) / 3.0);
+    if (prog > 0) {
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = prog > 0 ? '#4ade80' : '#ffffff';
+    ctx.fillRect(cx - 4.5, cy - 1.2, 9, 2.4);
+    ctx.fillRect(cx - 1.2, cy - 4.5, 2.4, 9);
+    ctx.restore();
+    return;
+  }
+
+  // Track movement direction so eyes cling to the running side of the face
+  const dx = m.x - (m._prevX ?? m.x);
+  const dy = m.y - (m._prevY ?? m.y);
+  const isMoving = Math.hypot(dx, dy) > 0.15;
+  if (Math.abs(dx) > 0.15) m._lookDirX = dx > 0 ? 1 : -1;
+  else if (m._lookDirX === undefined) m._lookDirX = m.facing >= 0 ? 1 : -1;
+  if (Math.abs(dy) > 0.15) m._lookDirY = dy > 0 ? 1 : -1;
+  else if (!isMoving) m._lookDirY = 0;
+  m._prevX = m.x;
+  m._prevY = m.y;
+
+  const dirX = m._lookDirX;
+  const dirY = m._lookDirY || 0;
+  const bob = isMoving ? Math.abs(Math.sin(Date.now() * 0.02)) * 1.5 : 0;
+  const legStride = isMoving ? Math.sin(Date.now() * 0.024) * 3.5 : 0;
+
+  ctx.save();
+  if (m.inVent) ctx.globalAlpha = 0.55;
+
+  // Animated dark boots/legs
+  ctx.fillStyle = '#18181b';
+  ctx.fillRect(m.x - 6, m.y + 5 + legStride, 5, 5);
+  ctx.fillRect(m.x + 1, m.y + 5 - legStride, 5, 5);
+
+  // Backpack oxygen/battery pack on opposite side of facing direction
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(dirX > 0 ? m.x - 11 : m.x + 7, m.y - 6 - bob, 4, 10);
+
+  // Colored Hazmat Torso + utility belt
+  ctx.fillStyle = m.suitColor || '#ea580c';
+  ctx.fillRect(m.x - 8, m.y - 7 - bob, 16, 12);
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(m.x - 8, m.y + 1 - bob, 16, 2);
+
+  // Head / Face Base (warm skin/visor framing) + Hard-Hat Helmet
+  ctx.fillStyle = '#fde68a';
+  ctx.fillRect(m.x - 7, m.y - 16 - bob, 14, 9);
+
+  // Rounded Mining Helmet Top + Rim + Glowing Headlamp
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(m.x - 8, m.y - 20 - bob, 16, 5);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(m.x - 9, m.y - 16 - bob, 18, 2);
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(dirX > 0 ? m.x + 5 : m.x - 8, m.y - 19 - bob, 3, 3);
+
+  // Two Black Dotted Eyes clinging to the running side of the face!
+  const eyeBaseX = dirX > 0 ? m.x + 1 : m.x - 6;
+  const eyeY = m.y - 12 - bob + (dirY * 1.2);
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(eyeBaseX, eyeY, 2, 2.5);
+  ctx.fillRect(eyeBaseX + 3.5, eyeY, 2, 2.5);
+
+  // Name Label
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '8px "JetBrains Mono"';
+  ctx.textAlign = 'center';
+  ctx.fillText(m.inVent ? `${m.name} (VENT)` : m.name, m.x, m.y - 24 - bob);
+
+  drawPixelPickaxe(ctx, m);
+  ctx.restore();
+}
+
 function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labelText) {
   const { map, mapType, litZones, nodeTowers, gateOpen, minecart, miners, dwellers, flares, particles, bloodDrops, zoom } = state;
 
@@ -82,7 +192,6 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
   ctx.scale(z, z);
   ctx.translate(-focusMiner.x, -focusMiner.y);
 
-  // Floor Base (Checkered Supermart Tile vs Dark Cavern Stone)
   ctx.fillStyle = mapType === 'GROCERY' ? '#18181c' : '#141318';
   ctx.fillRect(0, 0, COLS * TILE, ROWS * TILE);
 
@@ -106,7 +215,6 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
       if (cell.kind === 'floor') continue;
 
       if (cell.kind === 'vent') {
-        // Safe Metal Air Vent Grate
         ctx.fillStyle = '#09090b'; ctx.fillRect(x + 4, y + 4, TILE - 8, TILE - 8);
         ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
         ctx.fillStyle = '#52525b';
@@ -118,14 +226,11 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x + 4, y + 6, TILE, TILE);
 
       if (cell.kind === 'supply_box') {
-        // Cardboard Grocery Supply Box
         ctx.fillStyle = '#78350f'; ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 6);
         ctx.fillStyle = '#b45309'; ctx.fillRect(x + 3, y - h + 3, TILE - 6, TILE - 6);
         ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 1; ctx.strokeRect(x + 3, y - h + 3, TILE - 6, TILE - 6);
-        // Packing Tape Cross
         ctx.fillStyle = '#fef3c7'; ctx.fillRect(x + TILE / 2 - 2, y - h + 4, 4, TILE - 8);
       } else {
-        // Hard Shelving / Bedrock / Stone Wall
         const isGroceryShelf = mapType === 'GROCERY' && cell.kind === 'bedrock';
         ctx.fillStyle = isGroceryShelf ? '#064e3b' : (cell.kind === 'bedrock' ? '#18181b' : '#78716c');
         ctx.fillRect(x, y, TILE, TILE);
@@ -163,37 +268,46 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
 
   ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(campX, campY, 8, 0, Math.PI * 2); ctx.fill();
 
+  const blinkPulse = 0.5 + 0.5 * Math.sin(Date.now() * 0.009);
   for (const nt of nodeTowers) {
     if (nt.powered && minecart) {
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.55)'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
       ctx.beginPath(); ctx.moveTo(nt.x, nt.y); ctx.lineTo(minecart.x, minecart.y); ctx.stroke(); ctx.setLineDash([]);
     }
+
+    // Small-radius faint light around battery node: blinking red when unpowered, faint working green when powered
+    const nodeGlowR = 34;
+    const nGrad = ctx.createRadialGradient(nt.x, nt.y - 10, 2, nt.x, nt.y - 10, nodeGlowR);
+    if (nt.powered) {
+      nGrad.addColorStop(0, 'rgba(74, 222, 128, 0.34)');
+      nGrad.addColorStop(1, 'rgba(74, 222, 128, 0)');
+    } else {
+      nGrad.addColorStop(0, `rgba(239, 68, 68, ${(0.12 + blinkPulse * 0.26).toFixed(2)})`);
+      nGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    }
+    ctx.fillStyle = nGrad;
+    ctx.beginPath();
+    ctx.arc(nt.x, nt.y - 10, nodeGlowR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Node Tower Housing & Beacon Indicator
     ctx.fillStyle = '#27272a'; ctx.fillRect(nt.x - 10, nt.y - 18, 20, 26);
-    ctx.strokeStyle = nt.powered ? '#38bdf8' : '#facc15'; ctx.strokeRect(nt.x - 10, nt.y - 18, 20, 26);
-    ctx.fillStyle = nt.powered ? '#38bdf8' : '#ef4444'; ctx.beginPath(); ctx.arc(nt.x, nt.y - 22, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.font = '8px "JetBrains Mono"'; ctx.textAlign = 'center';
+    ctx.strokeStyle = nt.powered ? '#4ade80' : (blinkPulse > 0.45 ? '#ef4444' : '#7f1d1d');
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(nt.x - 10, nt.y - 18, 20, 26);
+
+    ctx.fillStyle = nt.powered ? '#4ade80' : `rgba(239, 68, 68, ${(0.25 + blinkPulse * 0.75).toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(nt.x, nt.y - 22, 5.5, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = nt.powered ? '#86efac' : '#fca5a5';
+    ctx.font = '8px "JetBrains Mono"'; ctx.textAlign = 'center';
     ctx.fillText(nt.powered ? `NODE ${nt.id}: ON` : `NODE ${nt.id} [E]`, nt.x, nt.y - 32);
   }
 
   for (const lz of litZones) { ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(lz.x, lz.y - 2, 5, 0, Math.PI * 2); ctx.fill(); }
   for (const fl of flares) { ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(fl.x, fl.y, 6, 0, Math.PI * 2); ctx.fill(); }
 
-  for (const m of miners) {
-    if (m.downed) {
-      ctx.fillStyle = '#ef4444'; ctx.fillRect(m.x - 12, m.y - 6, 24, 12);
-      ctx.fillStyle = '#ffffff'; ctx.font = '8px "JetBrains Mono"'; ctx.textAlign = 'center'; ctx.fillText('HELP [E]', m.x, m.y - 12);
-      continue;
-    }
-    ctx.save();
-    if (m.inVent) ctx.globalAlpha = 0.55; // Semi-transparent inside safe air vent
-    ctx.fillStyle = '#1c1917'; ctx.fillRect(m.x - 9, m.y - 12, 18, 20);
-    ctx.fillStyle = m.suitColor || '#ea580c'; ctx.fillRect(m.x - 7, m.y - 4, 14, 10);
-    ctx.fillStyle = '#f59e0b'; ctx.fillRect(m.x - 8, m.y - 14, 16, 10);
-    ctx.fillStyle = '#ffffff'; ctx.font = '8px "JetBrains Mono"'; ctx.textAlign = 'center';
-    ctx.fillText(m.inVent ? `${m.name} (VENT)` : m.name, m.x, m.y - 19);
-    drawPixelPickaxe(ctx, m);
-    ctx.restore();
-  }
+  for (const m of miners) drawMinerCharacter(ctx, m);
 
   for (const dw of dwellers) drawDweller(ctx, dw);
   for (const pt of particles) { ctx.fillStyle = pt.color; ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4); }
@@ -208,7 +322,8 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
   const torchBonus = profile.torchLv * 16;
   const lightSources = [
     { x: campX, y: campY, r: 175 },
-    ...nodeTowers.map((nt) => ({ x: nt.x, y: nt.y, r: nt.powered ? 115 : 65 })),
+    // Small faint radius around battery nodes (36px)
+    ...nodeTowers.map((nt) => ({ x: nt.x, y: nt.y, r: nt.powered ? 42 : 34 })),
     ...litZones.map((lz) => ({ x: lz.x, y: lz.y, r: lz.r })),
     ...flares.map((fl) => ({ x: fl.x, y: fl.y, r: 170 })),
     ...miners.map((m) => ({ x: m.x, y: m.y, r: 58 + m.lantern * 1.45 + torchBonus }))
