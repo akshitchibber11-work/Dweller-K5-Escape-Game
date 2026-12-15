@@ -2,7 +2,7 @@ import { TILE, STAGE_TIME_SEC, BASE_CAMP, getScaledRulesForPlayers, profile, set
 import { playSound } from './audio.js';
 import { generateCaveMap } from './maps/caveMap.js';
 import { generateGroceryMap } from './maps/groceryMap.js';
-import { createMiner, stepMiner, tryCoopMedikitRevive } from './miner.js';
+import { createMiner, stepMiner, tryCoopMedikitRevive, updateCoopReviveChannel } from './miner.js';
 import { spawnDwellers, updateDwellers } from './dweller.js';
 import { makeRoomCode, getInviteUrl, hostOnlineRoom, joinOnlineRoom, sendNet } from './network.js';
 import { startMenuScene, setMenuSceneMode, stopMenuScene } from './menuScene.js';
@@ -501,7 +501,7 @@ function handleNetMessage(msg) {
     msg.miners.forEach((rm) => {
       const lm = miners.find((m) => m.id === rm.id);
       if (lm && lm.id !== myPeerId) Object.assign(lm, rm);
-      else if (lm && lm.id === myPeerId) { lm.downed = rm.downed; lm.bleedTimer = rm.bleedTimer; }
+      else if (lm && lm.id === myPeerId) { lm.downed = rm.downed; lm.dead = rm.dead; lm.bleedTimer = rm.bleedTimer; }
     });
     dwellers = msg.dwellers;
     inventory = msg.inventory;
@@ -577,10 +577,10 @@ function startStage(seed, playerCount = 1, customRoster = null) {
   });
 }
 
-function spawnParticles(x, y, color, count) {
+function spawnParticles(x, y, color, count, shape = 'square') {
   for (let i = 0; i < count; i++) {
     const a = Math.random() * Math.PI * 2, sp = 1 + Math.random() * 3.5;
-    particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 24, color });
+    if (shape === 'plus') { particles.push({ x, y, vx: (Math.random()-0.5)*0.6, vy: -(0.8+Math.random()), life: 30, color, shape: 'plus' }); } else { particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 24, color, shape: 'square' }); }
   }
 }
 
@@ -608,7 +608,7 @@ function damageBlock(r, c, broadcast = true, byMonster = false, instantBreak = f
 function triggerFlare() {
   if (!gameActive || stageEnded) return;
   const actor = miners.find((m) => m.id === myPeerId) || miners[0];
-  if (actor && !actor.downed && inventory.fuel > 0) {
+  if (actor && !actor.downed && !actor.dead && inventory.fuel > 0) {
     inventory.fuel -= 1; actor.lantern = 100;
     flares.push({ x: actor.x, y: actor.y, life: 720 });
     playSound(640, 'triangle', 0.25, 0.08, 980);
@@ -621,7 +621,7 @@ function handleInteractKey() {
   tryCoopMedikitRevive(miners, spawnParticles);
 
   for (const m of miners) {
-    if (m.downed) continue;
+    if (m.downed || m.dead) continue;
     for (const nt of nodeTowers) {
       if (!nt.powered && Math.hypot(m.x - nt.x, m.y - nt.y) < 48) {
         if ((inventory.nodeBatteries[nt.id] || 0) >= 1) {
@@ -771,8 +771,7 @@ function loop() {
       onMineBlock: (r, c) => damageBlock(r, c, true, false, false),
       onSlipValley: () => { screenShake = 14; },
       onBleedOut: (m) => {
-        stageEnded = true;
-        triggerDwellerJumpscare(m.suitColor, () => showGameOverModal(`${m.name} BLED OUT!`));
+        m.dead = true; if (!miners.some((pm) => !pm.dead)) { stageEnded = true; showGameOverModal(`${m.name} BLED OUT!`); }
       }
     };
 
@@ -787,7 +786,7 @@ function loop() {
       stepMiner(myMiner, keys, { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' }, mCtxState, dt);
     }
 
-    for (let i = flares.length - 1; i >= 0; i--) if (--flares[i].life <= 0) flares.splice(i, 1);
+    updateCoopReviveChannel(miners, myPeerId, keys, dt, spawnParticles); for (let i = flares.length - 1; i >= 0; i--) if (--flares[i].life <= 0) flares.splice(i, 1);
     for (let i = bloodDrops.length - 1; i >= 0; i--) if ((bloodDrops[i].life -= dt) <= 0) bloodDrops.splice(i, 1);
 
     netSyncAccum += dt;
@@ -798,12 +797,24 @@ function loop() {
 
     if (isHost) {
       updateDwellers(dwellers, miners, map, litZones, flares, dt, (r, c, isAoE) => damageBlock(r, c, true, true, isAoE), (dw, target) => {
-        screenShake = 18;
+        
         if (miners.length > 1) {
-          target.downed = true; target.bleedTimer = 20.0; dw.state = 'FLEEING';
+          target.downed = true; target.bleedTimer = 14.0; dw.state = 'FLEEING';
         } else {
-          stageEnded = true;
-          triggerDwellerJumpscare(target.suitColor, () => showGameOverModal('DEVOURED BY DWELLER K5!'));
+          if (!target.downed && !target.dead && !target._jumpscaring) {
+          target._jumpscaring = true;
+          dw.state = 'FLEEING';
+          const enterReviveState = () => {
+            target._jumpscaring = false;
+            target.downed = true;
+            target.bleedTimer = 14.0;
+          };
+          if (target.id === myPeerId) {
+            triggerDwellerJumpscare(target.suitColor, enterReviveState);
+          } else {
+            enterReviveState();
+          }
+        }
         }
       });
       if (mode === 'ONLINE_COOP' && netSyncAccum >= 0.065) {
@@ -865,13 +876,13 @@ function loop() {
     }
   }
 
-  const vig = document.getElementById('screenVignette');
+  const auD = document.getElementById('auDeathBanner'); if (auD) auD.classList.toggle('hidden', !(me && me.dead)); const vig = document.getElementById('screenVignette');
   const kdBox = document.getElementById('knockdownBanner');
   if (me && me.downed) {
-    vig.className = 'vignette-overlay vignette-blood-splatter';
+    vig.className = 'vignette-overlay vignette-blood-eyes';
     kdBox.classList.remove('hidden');
-    document.getElementById('kdTimerText').textContent = me.bleedTimer.toFixed(1);
-    document.getElementById('kdBarFill').style.width = `${(me.bleedTimer / 20.0) * 100}%`;
+    document.getElementById('kdTimerText').textContent = me.bleedTimer.toFixed(2);
+    document.getElementById('kdBarFill').style.width = `${(me.bleedTimer / 14.0) * 100}%`;
   } else if (partner) {
     vig.className = 'vignette-overlay vignette-partner-down';
     kdBox.classList.remove('hidden');

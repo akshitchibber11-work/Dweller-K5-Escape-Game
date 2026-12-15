@@ -7,7 +7,7 @@ export function createMiner(id, name, suitColor, startX, startY) {
     x: startX, y: startY, facing: 1, hopY: 0,
     lantern: 100, minePulse: 0, pickSwing: 0, mineCd: 0,
     inVent: false,
-    downed: false, bleedTimer: 20.0, bleedTrailTimer: 0, dropStepAccum: 0
+    downed: false, dead: false, bleedTimer: 14.0, reviveProgress: 0, isBeingRevived: false, bleedTrailTimer: 0, dropStepAccum: 0
   };
 }
 
@@ -16,6 +16,23 @@ export function stepMiner(m, keys, controls, ctxState, dt) {
   const { map, litZones, flares, bloodDrops, onMineBlock, onSlipValley, onBleedOut } = ctxState;
 
   if (m.bleedTrailTimer > 0) m.bleedTrailTimer = Math.max(0, m.bleedTrailTimer - dt);
+
+  if (m.dead) {
+    let gx = 0, gy = 0;
+    if (keys[controls.left]) gx -= 1;
+    if (keys[controls.right]) gx += 1;
+    if (keys[controls.up]) gy -= 1;
+    if (keys[controls.down]) gy += 1;
+    if (gx !== 0 || gy !== 0) {
+      if (gx !== 0) m.facing = gx > 0 ? 1 : -1;
+      const glen = Math.hypot(gx, gy);
+      const gSpd = SPRINT_SPEED * 1.15;
+      m.x = Math.max(TILE, Math.min((map[0]?.length - 2 || 30) * TILE, m.x + (gx / glen) * gSpd));
+      m.y = Math.max(TILE, Math.min((map.length - 2 || 20) * TILE, m.y + (gy / glen) * gSpd));
+    }
+    m.inVent = false;
+    return;
+  }
 
   if (m.downed) {
     m.bleedTimer = Math.max(0, m.bleedTimer - dt);
@@ -89,6 +106,28 @@ export function tryCoopMedikitRevive(miners, spawnParticles) {
       playSound(520, 'triangle', 0.3, 0.09, 1040);
       spawnParticles(patient.x, patient.y, '#4ade80', 24);
       break;
+    }
+  }
+}
+export function updateCoopReviveChannel(miners, reviverId, keys, dt, spawnParticles) {
+  for (const t of miners) {
+    if (!t.downed || t.dead) { t.reviveProgress = 0; t.isBeingRevived = false; continue; }
+    const rescuer = miners.find((r) => !r.downed && !r.dead && r.id === reviverId && Math.hypot(r.x - t.x, r.y - t.y) < 58);
+    if (rescuer && profile.medikits > 0 && (keys['KeyE'] || t.reviveProgress > 0)) {
+      t.isBeingRevived = true;
+      t.reviveProgress = (t.reviveProgress || 0) + dt;
+      if (spawnParticles && Math.random() < 0.45) {
+        spawnParticles(t.x + (Math.random() - 0.5) * 24, t.y - 6, '#4ade80', 1, 'plus');
+      }
+      if (t.reviveProgress >= 3.0) {
+        profile.medikits -= 1; saveProfile();
+        t.downed = false; t.dead = false; t.bleedTimer = 14.0; t.reviveProgress = 0; t.isBeingRevived = false; t.lantern = 100;
+        playSound(760, 'triangle', 0.3, 0.1, 1280);
+        if (spawnParticles) spawnParticles(t.x, t.y, '#4ade80', 12, 'plus');
+      }
+    } else {
+      t.isBeingRevived = false;
+      t.reviveProgress = Math.max(0, (t.reviveProgress || 0) - dt * 1.5);
     }
   }
 }

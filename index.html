@@ -111,6 +111,11 @@
     .host-panel.hidden { display: none !important; }
     .btn-danger-mini { background: #dc2626; color: #fff; border: none; border-radius: 5px; padding: 4px 8px; font-size: 10px; font-weight: 800; cursor: pointer; }
     @media (max-width: 720px) { .mp-lobby-split { grid-template-columns: 1fr; } #lobby.metallic-deck-3d { transform: none; } }
+  
+    @keyframes bloodPulse { 0%,100% { opacity: 0.55; } 50% { opacity: 0.95; } }
+    .vignette-blood-eyes { background: radial-gradient(circle at center, rgba(127,29,29,0.06) 44%, rgba(185,28,28,0.62) 82%, rgba(127,29,29,0.94) 100%) !important; animation: bloodPulse 1.1s infinite ease-in-out !important; }
+    .au-death-banner { position: absolute; top: 16%; left: 50%; transform: translateX(-50%); z-index: 48; width: min(500px, 88%); background: rgba(14,8,10,0.94); border-top: 2px solid #ef4444; border-bottom: 2px solid #ef4444; padding: 14px 18px; text-align: center; }
+    .au-death-banner.hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -442,7 +447,7 @@
 
       <div id="screenVignette" class="vignette-overlay"></div>
 
-      <div id="knockdownBanner" class="knockdown-box hidden">
+      <div id="auDeathBanner" class="au-death-banner hidden"><div style="color:#ef4444;font-size:18px;font-weight:900;letter-spacing:0.15em;">💀 YOU DIED</div><div style="color:#fbbf24;font-size:11px;font-weight:800;margin-top:4px;">WAITING FOR THE NEXT ROUND</div><div style="color:#a1a1aa;font-size:10px;margin-top:3px;">USE [WASD / ARROWS] TO SPECTATE AS AN INVISIBLE GHOST</div></div><div id="knockdownBanner" class="knockdown-box hidden">
         <div class="kd-title">🩸 PARTNER DOWNED!</div>
         <div class="kd-sub">FOLLOW THE PURPLE ARROW &amp; PRESS [E] WITH MEDIKIT</div>
         <div class="kd-bar-bg"><div id="kdBarFill" class="kd-bar-fill"></div></div>

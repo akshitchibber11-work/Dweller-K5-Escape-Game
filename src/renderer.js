@@ -310,7 +310,7 @@ function renderViewport(ctx, viewX, viewY, viewW, viewH, focusMiner, state, labe
   for (const m of miners) drawMinerCharacter(ctx, m);
 
   for (const dw of dwellers) drawDweller(ctx, dw);
-  for (const pt of particles) { ctx.fillStyle = pt.color; ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4); }
+  for (const pt of particles) { ctx.fillStyle = pt.color; if (pt.shape === 'plus') { ctx.fillRect(pt.x - 4, pt.y - 1.2, 8, 2.4); ctx.fillRect(pt.x - 1.2, pt.y - 4, 2.4, 8); } else { ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4); } }
 
   const fogCanvas = document.createElement('canvas');
   fogCanvas.width = COLS * TILE; fogCanvas.height = ROWS * TILE;
